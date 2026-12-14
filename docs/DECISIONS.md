@@ -24,3 +24,11 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 20. **The CSV export is anonymised by default** (Farm A, Farm B, …). Add `?anonymize=false` to include names. Contact names and phones are never exported.
 21. **The team page is off unless `ADMIN_PASSWORD` is set.** The password goes in the `X-Admin-Password` header.
 22. **The demo farm has a fixed token, `demo-liwa`**, so its link never changes. Re-running the seed resets it.
+23. **Western digits (0–9) in both languages.** Numbers show as 160, not ١٦٠. They're common in the UAE and easier to match against pump timers and meters. Inputs still accept Arabic-Indic digits typed on Arabic keyboards.
+24. **Number inputs are text fields with a decimal keypad** (`inputMode="decimal"`), not `type="number"`. Some phone browsers reject Arabic-Indic digits in number fields.
+25. **Charts read left to right in Arabic too.** Time goes left to right on the salinity chart in both languages. The rest of the page is RTL.
+26. **Language order:** a `?lang=ar` or `?lang=en` in the link, then the last choice on that device, then the browser language. The team can send Arabic links: `/f/<token>?lang=ar`.
+27. **Arabic text is a first draft written by the developers.** A native speaker from the team should review `frontend/src/locales/ar.json`, especially the farming terms, before the final demo.
+28. **The salinity, results and team pages load on demand**, so the Today screen loads quickly on a phone. The chart library is large.
+29. **The Done button sits right under the main number**, so it's visible without scrolling on a small phone.
+30. **On server start, the demo farm is created only if missing** (`python -m app.seed --if-missing`). Restarts on Render's free plan don't wipe it. Run `python -m app.seed` to reset it.
