@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-CONFIG_VERSION = "2026-12-14.1"
+CONFIG_VERSION = "2026-12-14.2"
 
 
 @dataclass(frozen=True)
@@ -103,6 +103,12 @@ class AdviceConfig:
             7: 9.46, 8: 8.88, 9: 7.77, 10: 6.51, 11: 4.89, 12: 3.78,
         }
     )
+
+    # ---- Salinity trend warning -----------------------------------------------
+    # Warn when well EC rose more than this fraction over the window. From the
+    # brief (5% over 4 weeks). Warning only; does not change advised litres.
+    ec_warning_rise_fraction: float = 0.05
+    ec_warning_window_days: int = 28
 
     # ---- Explanation line (UI only) -----------------------------------------
     # UI: change in max temperature (deg C) vs yesterday that counts as "hotter"/"cooler".

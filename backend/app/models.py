@@ -1,0 +1,93 @@
+"""Database tables (SQLModel). Works on SQLite locally and Postgres in production."""
+
+from __future__ import annotations
+
+import datetime as dt
+from datetime import datetime, timezone
+from typing import Optional
+
+from sqlalchemy import UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Farm(SQLModel, table=True):
+    __tablename__ = "farms"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    token: str = Field(index=True, unique=True)
+    farm_name: str
+    contact_name: str
+    phone: Optional[str] = None
+    lat: float
+    lon: float
+    palms: int
+    irrigation_type: str                      # drip | bubbler | flood
+    flow_lpm: Optional[float] = None          # litres per minute per palm
+    spacing_m: float = 8.0
+    has_ro: bool = False
+    ro_output_lph: Optional[float] = None     # RO product litres per hour, for RO hours
+    baseline_litres_per_palm: float
+    kc_override: Optional[float] = None
+    language: str = "en"
+    consent_at: datetime
+    created_at: datetime = Field(default_factory=utcnow)
+    start_date: dt.date                          # UAE date the farm joined (for step-down weeks)
+
+
+class WeatherDaily(SQLModel, table=True):
+    __tablename__ = "weather_daily"
+    __table_args__ = (UniqueConstraint("farm_id", "date"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    date: dt.date
+    et0_mm: float
+    tmax_c: Optional[float] = None
+    wind_max_kmh: Optional[float] = None
+    source: str
+
+
+class AdviceDaily(SQLModel, table=True):
+    __tablename__ = "advice_daily"
+    __table_args__ = (UniqueConstraint("farm_id", "date"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    date: dt.date
+    et0_mm: float
+    weather_source: str
+    net_l: float
+    need_l: float
+    gross_l: float                 # advised litres per palm (after safety rules)
+    lr: float
+    efficiency: float
+    minutes: Optional[float] = None
+    ro_share: Optional[float] = None
+    ro_litres: Optional[float] = None
+    brine_avoided_l: Optional[float] = None
+    explanation: str = ""          # comma-separated translation keys, e.g. "hotter,windier"
+    notes: str = ""                # comma-separated note keys
+    config_version: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Log(SQLModel, table=True):
+    __tablename__ = "logs"
+    __table_args__ = (UniqueConstraint("farm_id", "date"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    date: dt.date
+    actual_litres_per_palm: float
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Reading(SQLModel, table=True):
+    __tablename__ = "readings"
+    __table_args__ = (UniqueConstraint("farm_id", "date"),)
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    date: dt.date
+    ec_well: float
+    ec_ro: Optional[float] = None
+    ec_brine: Optional[float] = None
