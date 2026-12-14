@@ -1,6 +1,7 @@
 """Create (or reset) one demo farm in Liwa with 3 weeks of history.
 
-    python -m app.seed
+    python -m app.seed               # create or reset the demo farm
+    python -m app.seed --if-missing  # create only if absent (used on server start)
 
 The demo farm always has the token `demo-liwa`, so its link is stable:
     /f/demo-liwa
@@ -9,6 +10,7 @@ All data is clearly fake and the farm is named "Demo Farm (Liwa)".
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime, timedelta, timezone
 
 from sqlmodel import Session, select
@@ -30,16 +32,19 @@ def _no_weather(lat, lon):
     raise WeatherError("seed uses the fallback table for past days")
 
 
-def seed() -> str:
+def seed(if_missing: bool = False) -> str:
     init_db()
     today = uae_today()
     start = today - timedelta(days=HISTORY_DAYS)
     with Session(engine) as s:
         old = s.exec(select(Farm).where(Farm.token == DEMO_TOKEN)).first()
+        if old and if_missing:
+            return DEMO_TOKEN
         if old:
             for model in (AdviceDaily, Log, Reading, WeatherDaily):
                 for row in s.exec(select(model).where(model.farm_id == old.id)):
                     s.delete(row)
+            s.commit()  # children first: Postgres enforces the foreign keys
             s.delete(old)
             s.commit()
 
@@ -77,5 +82,5 @@ def seed() -> str:
 
 
 if __name__ == "__main__":
-    token = seed()
+    token = seed(if_missing="--if-missing" in sys.argv)
     print(f"Demo farm ready. Token: {token}  ->  open /f/{token} in the app")
