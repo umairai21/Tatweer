@@ -264,3 +264,16 @@ def test_farm_code_sequence():
     from app.services import farm_code
     assert [farm_code(i) for i in (0, 1, 25, 26, 27)] == \
         ["Farm A", "Farm B", "Farm Z", "Farm AA", "Farm AB"]
+
+
+def test_seed_creates_demo_and_if_missing_keeps_it(env, monkeypatch):
+    from app import seed
+    monkeypatch.setattr(seed, "uae_today", lambda: DAY0)
+    seed.seed()
+    r = env.client.get("/api/farms/demo-liwa/results").json()
+    assert r["days_logged"] == len(seed.DEMO_LOGS)
+    env.client.post("/api/farms/demo-liwa/logs", json={"actual_litres_per_palm": 200})
+    seed.seed(if_missing=True)                       # must not wipe
+    assert env.client.get("/api/farms/demo-liwa/results").json()["days_logged"] == len(seed.DEMO_LOGS) + 1
+    seed.seed()                                      # full reset
+    assert env.client.get("/api/farms/demo-liwa/results").json()["days_logged"] == len(seed.DEMO_LOGS)

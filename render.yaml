@@ -1,0 +1,22 @@
+# Render Blueprint for the backend API (free plan).
+# Render dashboard -> New -> Blueprint -> pick this repo. Then fill in the
+# env vars marked sync: false (Render asks for them on first deploy).
+services:
+  - type: web
+    name: liwa-farm-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Creates the demo farm on first start only, then serves the API.
+    startCommand: python -m app.seed --if-missing && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.5"
+      - key: DATABASE_URL        # Supabase "Session pooler" connection string
+        sync: false
+      - key: ADMIN_PASSWORD      # shared password for the team page
+        sync: false
+      - key: FRONTEND_ORIGINS    # e.g. https://liwa-farm.vercel.app
+        sync: false
