@@ -9,6 +9,7 @@ litres per minute for flow.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Optional
 
 from .config import DEFAULT_CONFIG, AdviceConfig
@@ -224,6 +225,25 @@ def daily_saving_litres(baseline_l: float, actual_l: Optional[float]) -> Optiona
 def total_saving_litres(baseline_l: float, actuals: list[Optional[float]], palms: int) -> float:
     """Farm-wide litres saved over the logged days only."""
     return sum(s for a in actuals if (s := daily_saving_litres(baseline_l, a)) is not None) * palms
+
+
+# ---- Salinity trend ----------------------------------------------------------------
+
+def ec_rising_warning(
+    readings: list[tuple[date, float]],
+    cfg: AdviceConfig = DEFAULT_CONFIG,
+) -> bool:
+    """True if the latest well EC is more than ec_warning_rise_fraction above the
+    oldest reading within ec_warning_window_days before it.
+    `readings` is a list of (date, ec_well) in any order."""
+    if len(readings) < 2:
+        return False
+    rs = sorted(readings)
+    latest_day, latest_ec = rs[-1]
+    window = [ec for d, ec in rs[:-1] if (latest_day - d).days <= cfg.ec_warning_window_days]
+    if not window or window[0] <= 0:
+        return False
+    return latest_ec > window[0] * (1.0 + cfg.ec_warning_rise_fraction)
 
 
 # ---- Orchestration ------------------------------------------------------------------

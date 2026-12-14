@@ -275,3 +275,26 @@ def test_compute_advice_rejects_bad_farm():
         f.compute_advice(replace(BASE_FARM, irrigation_type="sprinkler"), BASE_WX, CFG)
     with pytest.raises(ValueError):
         f.compute_advice(replace(BASE_FARM, palms=0), BASE_WX, CFG)
+
+
+# ---- Salinity trend ---------------------------------------------------------------
+
+from datetime import date as _d
+
+
+def test_ec_warning_rise_over_5_percent_in_4_weeks():
+    assert f.ec_rising_warning([(_d(2026, 11, 20), 6.0), (_d(2026, 12, 14), 6.4)], CFG)
+
+
+def test_ec_warning_small_rise_no_warning():
+    assert not f.ec_rising_warning([(_d(2026, 11, 20), 6.0), (_d(2026, 12, 14), 6.2)], CFG)
+
+
+def test_ec_warning_ignores_readings_older_than_window():
+    rs = [(_d(2026, 10, 1), 5.0), (_d(2026, 12, 1), 6.3), (_d(2026, 12, 14), 6.4)]
+    assert not f.ec_rising_warning(rs, CFG)
+
+
+def test_ec_warning_needs_two_readings():
+    assert not f.ec_rising_warning([], CFG)
+    assert not f.ec_rising_warning([(_d(2026, 12, 14), 9.0)], CFG)
