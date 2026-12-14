@@ -1,0 +1,142 @@
+{
+  "app": {
+    "title": "Liwa Farm Assistant",
+    "tagline": "The right amount of water for your date palms, every day."
+  },
+  "nav": {
+    "today": "Today",
+    "salinity": "Salt",
+    "results": "Results",
+    "switch_language": "العربية"
+  },
+  "common": {
+    "save": "Save",
+    "saving": "Saving…",
+    "loading": "Loading…",
+    "error_network": "Can't reach the server. Check your internet and try again.",
+    "error_generic": "Something went wrong. Please try again.",
+    "retry": "Try again",
+    "litres": "litres",
+    "l": "L",
+    "minutes": "minutes",
+    "optional": "optional",
+    "required": "required",
+    "yes": "Yes",
+    "no": "No",
+    "cancel": "Cancel",
+    "not_found": "This farm link is not valid. Please check the link."
+  },
+  "home": {
+    "intro": "Most farms give their palms more water than they need. This wastes groundwater and makes it saltier. We tell you the right amount each day, based on the weather and your water's salt.",
+    "signup": "Register my farm",
+    "demo": "See a demo farm",
+    "have_link": "Already registered? Open the private link we gave you."
+  },
+  "signup": {
+    "title": "Register your farm",
+    "farm_name": "Farm name",
+    "contact_name": "Your name",
+    "phone": "Phone",
+    "location": "Farm location",
+    "use_location": "Use my location",
+    "locating": "Finding you…",
+    "location_failed": "Could not get your location. Type it in below.",
+    "location_ok": "Location found",
+    "lat": "Latitude",
+    "lon": "Longitude",
+    "palms": "Number of date palms",
+    "irrigation_type": "How do you water?",
+    "irrigation": {
+      "drip": "Drip",
+      "bubbler": "Bubbler",
+      "flood": "Flood"
+    },
+    "flow": "Water flow per palm (litres per minute)",
+    "flow_hint": "Leave empty if you don't know. We will show litres only.",
+    "spacing": "Space between palms (metres)",
+    "has_ro": "Do you have an RO (desalination) unit?",
+    "ro_output": "RO output (litres per hour)",
+    "ro_output_hint": "Leave empty if you don't know.",
+    "baseline": "How much do you normally water each palm per day?",
+    "baseline_hint": "We use this to measure how much water you save.",
+    "unit_litres": "Litres",
+    "unit_minutes": "Minutes",
+    "minutes_need_flow": "To use minutes, fill in the water flow above. Or choose litres.",
+    "consent": "We store your farm data to give advice and measure results. Your name will not be shown publicly.",
+    "submit": "Register",
+    "done_title": "Your farm is ready",
+    "save_link": "Save this link. It opens your farm. Keep it private.",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "go_today": "See today's water"
+  },
+  "today": {
+    "title": "Today's water",
+    "litres_per_palm": "litres per palm today",
+    "pump_minutes": "{{n}} minutes of pumping per palm",
+    "farm_total": "Total for the farm: {{n}} litres",
+    "mix": "Mix {{ro}}% RO water with {{well}}% well water",
+    "ro_not_needed": "Your well water is fine today. No RO needed.",
+    "comparison": "Your usual: {{usual}} L. Today's advice: {{advice}} L.",
+    "done": "Done",
+    "done_question": "How much did you give each palm?",
+    "logged": "Done. You gave {{n}} litres per palm.",
+    "change": "Change"
+  },
+  "reasons": {
+    "hotter": "Hotter than yesterday",
+    "cooler": "Cooler than yesterday",
+    "windier": "Windier than yesterday",
+    "calmer": "Less wind than yesterday",
+    "similar": "Weather like yesterday"
+  },
+  "notes": {
+    "stepping_down": "We lower your water step by step, so the palms stay safe.",
+    "above_baseline": "Very hot day: your palms need more than usual today.",
+    "min_need_applied": "We never advise less than your palms' safe minimum.",
+    "no_ec_reading": "Add a salt reading for better advice.",
+    "weather_last_good": "Weather service is down. Using your last weather data.",
+    "weather_monthly_average": "Weather service is down. Using normal weather for this month.",
+    "ro_ineffective": "Your RO reading looks wrong: it is not less salty than the well. Please check it.",
+    "ro_not_needed": ""
+  },
+  "salinity": {
+    "title": "Weekly salt check",
+    "intro": "Once a week, measure your water with an EC meter (dS/m).",
+    "ec_well": "Well water EC (dS/m)",
+    "ec_ro": "RO water EC (dS/m)",
+    "ec_brine": "Brine (reject) EC (dS/m)",
+    "saved": "Saved. Today's advice is updated.",
+    "chart_title": "Well water salt over time",
+    "chart_axis": "EC (dS/m)",
+    "warning": "Your well water got saltier: more than 5% in 4 weeks.",
+    "no_readings": "No readings yet."
+  },
+  "results": {
+    "title": "My results",
+    "saved_week": "Water saved this week",
+    "saved_total": "Water saved since you started",
+    "days_logged": "Days you pressed Done",
+    "of_days": "out of {{n}} days",
+    "ro_hours": "RO running hours",
+    "brine_avoided": "Salty brine avoided",
+    "no_logs": "Press Done on the Today screen each day to see your savings."
+  },
+  "team": {
+    "title": "Team page",
+    "password": "Team password",
+    "enter": "Open",
+    "wrong_password": "Wrong password.",
+    "disabled": "Team page is turned off (no password set on the server).",
+    "farm": "Farm",
+    "palms": "Palms",
+    "days_active": "Days active",
+    "days_logged": "Days logged",
+    "saved": "Litres saved",
+    "latest_ec": "Latest well EC",
+    "export": "Export CSV",
+    "anonymize": "Replace names with codes (Farm A, Farm B)",
+    "open": "Open",
+    "no_farms": "No farms yet."
+  }
+}

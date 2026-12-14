@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+}
+
+html {
+  font-size: 18px; /* big text by default */
+  background: #fafaf5;
+  color: #1c1917;
+}
+
+input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
