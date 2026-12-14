@@ -11,3 +11,7 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 7. **The baseline is stored in litres.** If the farmer gives minutes, we convert with the flow rate at sign-up. If they give minutes but no flow rate, we ask for litres instead.
 8. **Monthly ET0 fallback comes from Open-Meteo archive data** (Liwa, 2015–2024), so the fallback table isn't made-up numbers.
 9. **Placeholders for Kc (0.9), cover factor (0.5), default well EC (4.0) and default RO EC (0.5).** The app needs these values to run. Each one is marked `PLACEHOLDER` in config and must be replaced with a justified value before the final MVP.
+10. **Weather fetch gets yesterday and today in one call** (`past_days=1`), so the "why" line can compare the two days without a second request.
+11. **Fallback weather is not cached.** If Open-Meteo is down, the advice uses the fallback, and the next request tries the live fetch again. Only live values are cached and used as "last good".
+12. **UAE time uses a fixed UTC+4 offset.** The UAE has no daylight saving, and this avoids needing the `tzdata` package on Windows.
+13. **The weather cache sits behind a small storage interface** (`WeatherStore`). Step 2 uses an in-memory store; step 3 swaps in the `weather_daily` database table with no change to the logic.
