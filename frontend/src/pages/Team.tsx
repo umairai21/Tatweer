@@ -35,7 +35,7 @@ export default function Team() {
 
   async function exportCsv() {
     try {
-      saveFile(await api.adminCsv(pw, anonymize), `liwa-farms-${new Date().toISOString().slice(0, 10)}.csv`);
+      saveFile(await api.adminCsv(pw, anonymize), `liwa-farms-${new Date().toLocaleDateString("en-CA")}.csv`);
     } catch (err) {
       setError(errorText(err, t));
     }
@@ -102,7 +102,7 @@ export default function Team() {
                   {rows.map((r) => (
                     <tr key={r.token} className="border-t border-stone-100">
                       <td className="px-3 py-2">
-                        <Link to={`/f/${r.token}`} className="font-semibold text-green-800 underline">
+                        <Link to={`/f/${r.token}`} className="font-semibold whitespace-nowrap text-green-800 underline">
                           {r.code}
                         </Link>
                         <span className="block text-sm text-stone-600">{r.farm_name}</span>
