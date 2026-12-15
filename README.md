@@ -12,44 +12,125 @@ Built for the Tatweer Hackathon Edition 2 (Environment track).
 
 Sign-up form: [docs/screenshots/signup-en.png](docs/screenshots/signup-en.png)
 
-## Status
+## Quick start
 
-- [x] Step 1: advice logic and unit tests (`backend/app/advice/`)
-- [x] Step 2: Open-Meteo fetch, caching and fallback (`backend/app/weather.py`)
-- [x] Step 3: database and API (`backend/app/main.py`)
-- [x] Step 4: sign-up, Today and Done screens (`frontend/`)
-- [x] Step 5: Arabic and RTL (`frontend/src/locales/`)
-- [x] Step 6: salinity, results and team pages
-- [x] Step 7: deploy config (`render.yaml`, `frontend/vercel.json`): see **Deploy** below
+The app has two parts, the **API** (`backend/`) and the **web app** (`frontend/`). Each runs in its own terminal, and both must stay open.
 
-## Run the tests
+### 1. Install these first
+
+- [Git](https://git-scm.com/downloads)
+- [Python](https://www.python.org/downloads/) 3.11 or newer. On Windows, tick **Add python.exe to PATH** in the installer.
+- [Node.js](https://nodejs.org/) 20, or 22 or newer
+
+You don't need a database or any API keys. The app creates a local SQLite file by itself. You do need internet for live weather.
+
+### 2. Get the code
+
+```bash
+git clone https://github.com/umairai21/Tatweer.git
+cd Tatweer
+```
+
+### 3. Terminal 1: start the API
+
+**Windows** (PowerShell or Git Bash, not Command Prompt):
 
 ```bash
 cd backend
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt   # Windows
-# source .venv/bin/activate && pip install -r requirements-dev.txt   # macOS/Linux
-python -m pytest
-```
-
-Try a live weather fetch and demo advice (Liwa by default):
-
-```bash
-cd backend
-.venv/Scripts/python -m app.weather            # or: -m app.weather <lat> <lon>
-```
-
-## Run the API locally
-
-```bash
-cd backend
-cp .env.example .env                 # set ADMIN_PASSWORD to use the team endpoints
+cp .env.example .env
 .venv/Scripts/python -m pip install -r requirements.txt
-.venv/Scripts/python -m app.seed     # demo farm, token: demo-liwa
+.venv/Scripts/python -m app.seed
 .venv/Scripts/python -m uvicorn app.main:app --reload
 ```
 
-Interactive API docs: http://localhost:8000/docs
+**macOS / Linux:**
+
+```bash
+cd backend
+python3 -m venv .venv
+cp .env.example .env
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m app.seed
+.venv/bin/python -m uvicorn app.main:app --reload
+```
+
+It's ready when you see `Application startup complete`. Leave this terminal open.
+
+### 4. Terminal 2: start the web app
+
+Open a second terminal in the `Tatweer` folder. The commands are the same on every system:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 5. Open the app
+
+Go to **http://localhost:5173**.
+
+| Page | Link |
+|---|---|
+| Demo farm with 3 weeks of made-up history | http://localhost:5173/f/demo-liwa |
+| Demo farm in Arabic | http://localhost:5173/f/demo-liwa?lang=ar |
+| Register a farm | http://localhost:5173/signup |
+| Team page (password: `change-me`) | http://localhost:5173/team |
+| API docs | http://localhost:8000/docs |
+
+The team password is `ADMIN_PASSWORD` in `backend/.env`. Restart the API after changing it.
+
+### Next time
+
+Press `Ctrl+C` in each terminal to stop. To start again, you only need the last command from each part:
+
+- **API**, in `backend`: `.venv/Scripts/python -m uvicorn app.main:app --reload` (macOS / Linux: `.venv/bin/python ...`)
+- **Web app**, in `frontend`: `npm run dev`
+
+After a `git pull`, run the `pip install` and `npm install` commands again in case something was added.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python` is not recognized, or opens the Microsoft Store | Install Python with **Add python.exe to PATH** ticked, then open a new terminal. |
+| `No module named ...` | Use the `.venv` Python shown above, not plain `python`, and run the `pip install` command again. |
+| "Can't reach the server" in the app | The API isn't running. Check terminal 1, then open http://localhost:8000/api/health. It should show `{"ok":true}`. |
+| Still "Can't reach the server", but the API is running | Open the app on exactly `http://localhost:5173`. If Vite picked another port such as 5174, close whatever is using 5173 and run `npm run dev` again. |
+| Port 8000 is already in use | Stop the other program that is using it (often an API you left running), then start again. |
+| "This farm link is not valid" on the demo farm | Run the `app.seed` command again. It creates or resets the demo farm. |
+| Team page is turned off | Check that `backend/.env` exists and `ADMIN_PASSWORD` is not empty, then restart the API. |
+| Want to start with an empty database | Stop the API, delete `backend/liwa.db`, and run the `app.seed` command again. This deletes every farm on your computer. |
+
+## Project layout
+
+```
+backend/app/advice/     formulas and every constant (config.py)
+backend/app/            API, database, weather, demo seed
+backend/tests/          tests
+frontend/src/pages/     one file per screen
+frontend/src/locales/   English and Arabic text
+docs/                   formulas, decisions, screenshots
+```
+
+## Run the tests
+
+macOS / Linux: use `.venv/bin/python` instead.
+
+```bash
+cd backend
+.venv/Scripts/python -m pip install -r requirements-dev.txt
+.venv/Scripts/python -m pytest
+```
+
+```bash
+cd frontend
+npm run build         # type-check and build
+npm run check:i18n    # English and Arabic have the same keys
+```
+
+## API endpoints
 
 | Method | Path | What |
 |---|---|---|
@@ -61,22 +142,6 @@ Interactive API docs: http://localhost:8000/docs
 | GET | `/api/farms/{token}/results` | Litres saved, days logged, RO hours, brine avoided |
 | GET | `/api/admin/farms` | Team list (header `X-Admin-Password`) |
 | GET | `/api/admin/export.csv` | CSV export, names replaced by codes |
-
-## Run the web app locally
-
-With the API running (above), in a second terminal:
-
-```bash
-cd frontend
-npm install
-npm run dev            # http://localhost:5173
-```
-
-- Demo farm: http://localhost:5173/f/demo-liwa (add `?lang=ar` for Arabic)
-- Register a farm: http://localhost:5173/signup
-- Team page: http://localhost:5173/team (password = `ADMIN_PASSWORD` in `backend/.env`)
-
-Checks: `npm run build` (type-check and build) and `npm run check:i18n` (English and Arabic have the same keys).
 
 ## Deploy (free tiers)
 
