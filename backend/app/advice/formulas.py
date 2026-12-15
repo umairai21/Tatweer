@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Optional
+from typing import Callable, Optional
 
 from .config import DEFAULT_CONFIG, AdviceConfig
 
@@ -114,6 +114,24 @@ def ro_volumes(applied_l: float, share_ro: float, recovery: float) -> RoVolumes:
     ratio = (1.0 - recovery) / recovery
     ro = share_ro * applied_l
     return RoVolumes(ro, ro * ratio, (applied_l - ro) * ratio)
+
+
+def limit_ro_share(share: float, capacity_l: float, farm_litres: Callable[[float], float]) -> float:
+    """Largest share (up to `share`) whose RO water fits in the unit's daily output.
+
+    `farm_litres(share)` is the farm's total for that share. It depends on the share,
+    because less RO water means saltier water and more leaching, so we search for it.
+    """
+    if share * farm_litres(share) <= capacity_l:
+        return share
+    lo, hi = 0.0, share
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if mid * farm_litres(mid) <= capacity_l:
+            lo = mid
+        else:
+            hi = mid
+    return lo
 
 
 # ---- Step 4: safety rules --------------------------------------------------------
@@ -259,6 +277,7 @@ class FarmInputs:
     kc_override: Optional[float] = None
     ec_well: Optional[float] = None      # latest reading, dS/m
     ec_ro: Optional[float] = None        # latest reading, dS/m
+    ro_output_lph: Optional[float] = None  # RO product, litres per hour
     days_since_start: int = 0
 
 
@@ -321,6 +340,14 @@ def compute_advice(
     else:
         ec_well = farm.ec_well
 
+    eff = cfg.efficiency[farm.irrigation_type]
+
+    def plan(ec: float) -> tuple[float, float, float, tuple[str, ...]]:
+        """(leaching, need, advised, safety notes) for water of this salinity."""
+        lr = leaching_requirement(ec, cfg.ece_threshold_ds_m, cfg.lr_max)
+        need = gross_litres(net, lr, eff)
+        return lr, need, *apply_safety(need, farm.baseline_litres_per_palm, farm.days_since_start, cfg)
+
     ro_share: Optional[float] = None
     ec_applied = ec_well
     if farm.has_ro:
@@ -330,15 +357,18 @@ def compute_advice(
             notes.append("ro_not_needed")
         elif ec_well <= ec_ro:
             notes.append("ro_ineffective")
+        if farm.ro_output_lph:
+            wanted = ro_share
+            ro_share = limit_ro_share(
+                wanted,
+                farm.ro_output_lph * cfg.ro_max_hours_per_day,
+                lambda f: plan(blended_ec(f, ec_well, ec_ro))[2] * farm.palms,
+            )
+            if ro_share < wanted:
+                notes.append("ro_limited")
         ec_applied = blended_ec(ro_share, ec_well, ec_ro)
 
-    lr = leaching_requirement(ec_applied, cfg.ece_threshold_ds_m, cfg.lr_max)
-    eff = cfg.efficiency[farm.irrigation_type]
-    need = gross_litres(net, lr, eff)
-
-    advised, safety_notes = apply_safety(
-        need, farm.baseline_litres_per_palm, farm.days_since_start, cfg
-    )
+    lr, need, advised, safety_notes = plan(ec_applied)
     notes.extend(safety_notes)
 
     ro_l = brine_l = avoided_l = None

@@ -21,6 +21,16 @@ def _db_url() -> str:
 DATABASE_URL = _db_url()
 # Empty = team page disabled.
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+if not DATABASE_URL.startswith("sqlite") and len(ADMIN_PASSWORD) < 12:
+    # Online, a short password is easy to guess: keep the team page off instead.
+    ADMIN_PASSWORD = ""
+# Requests allowed per address per minute. Generous, because a farm office or an
+# event venue can share one address.
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "300"))
+# Header holding the real visitor address. Set only behind a proxy that overwrites it.
+CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "")
+# Farm data is deleted after this many days without a water log or salt reading.
+RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "365"))
 # Comma-separated list of allowed browser origins.
 FRONTEND_ORIGINS = [
     o.strip()

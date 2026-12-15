@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from .advice.config import DEFAULT_CONFIG, AdviceConfig
@@ -18,8 +19,31 @@ from .advice.formulas import (
     daily_saving_litres,
     ec_rising_warning,
 )
-from .models import AdviceDaily, Farm, Log, Reading, WeatherDaily
+from .models import DEMO_TOKEN, AdviceDaily, Farm, Log, Reading, WeatherDaily
 from .weather import DayWeather, fetch_daily, get_weather_for_advice
+
+
+def save_daily(s: Session, model, farm_id: int, day: date, **values):
+    """Create or update the single row a farm has per day.
+
+    Two requests can both find no row and insert one. The database rejects the
+    second insert, so we look again and update the row the first one made.
+    """
+    for retry in (True, False):
+        row = s.exec(select(model).where(model.farm_id == farm_id, model.date == day)).first()
+        row = row or model(farm_id=farm_id, date=day)
+        for k, v in values.items():
+            setattr(row, k, v)
+        s.add(row)
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()
+            if not retry:
+                raise
+        else:
+            s.refresh(row)
+            return row
 
 
 # ---- Weather cache backed by the weather_daily table -----------------------------
@@ -42,10 +66,8 @@ class DbWeatherStore:
         return self._to_day(r) if r else None
 
     def put(self, farm_id, w: DayWeather):
-        r = self._row(farm_id, w.date) or WeatherDaily(farm_id=farm_id, date=w.date, et0_mm=0, source="")
-        r.et0_mm, r.tmax_c, r.wind_max_kmh, r.source = w.et0_mm, w.tmax_c, w.wind_max_kmh, w.source
-        self.s.add(r)
-        self.s.commit()
+        save_daily(self.s, WeatherDaily, farm_id, w.date, et0_mm=w.et0_mm, tmax_c=w.tmax_c,
+                   wind_max_kmh=w.wind_max_kmh, source=w.source)
 
     def last_good(self, farm_id, before):
         r = self.s.exec(
@@ -67,6 +89,15 @@ def latest_reading(s: Session, farm_id: int, on_or_before: date) -> Optional[Rea
     ).first()
 
 
+def latest_ec_ro(s: Session, farm_id: int, on_or_before: date) -> Optional[float]:
+    """Last RO salinity the farm gave. The field is optional, so newer readings may lack it."""
+    return s.exec(
+        select(Reading.ec_ro)
+        .where(Reading.farm_id == farm_id, Reading.date <= on_or_before, col(Reading.ec_ro).is_not(None))
+        .order_by(col(Reading.date).desc())
+    ).first()
+
+
 def split_keys(v: str) -> list[str]:
     return [k for k in v.split(",") if k]
 
@@ -74,13 +105,14 @@ def split_keys(v: str) -> list[str]:
 # ---- Today's advice (computed on request, cached per farm per day) -----------------
 
 def get_today_advice(
-    s: Session, farm: Farm, today: date, fetch=fetch_daily, cfg: AdviceConfig = DEFAULT_CONFIG
+    s: Session, farm: Farm, today: date, fetch=fetch_daily, cfg: AdviceConfig = DEFAULT_CONFIG,
+    recompute: bool = False,
 ) -> AdviceDaily:
     cached = s.exec(
         select(AdviceDaily).where(AdviceDaily.farm_id == farm.id, AdviceDaily.date == today)
     ).first()
     # Reuse only advice built on live weather and the current config.
-    if cached and cached.weather_source == SOURCE_LIVE and cached.config_version == cfg.version:
+    if not recompute and cached and cached.weather_source == SOURCE_LIVE and cached.config_version == cfg.version:
         return cached
 
     wx = get_weather_for_advice(farm.id, farm.lat, farm.lon, DbWeatherStore(s), today, fetch, cfg)
@@ -95,31 +127,21 @@ def get_today_advice(
             flow_lpm=farm.flow_lpm,
             kc_override=farm.kc_override,
             ec_well=rd.ec_well if rd else None,
-            ec_ro=rd.ec_ro if rd else None,
+            ec_ro=latest_ec_ro(s, farm.id, today),
+            ro_output_lph=farm.ro_output_lph,
             days_since_start=(today - farm.start_date).days,
         ),
         wx,
         cfg,
     )
-    row = cached or AdviceDaily(farm_id=farm.id, date=today, et0_mm=0, weather_source="",
-                                net_l=0, need_l=0, gross_l=0, lr=0, efficiency=0, config_version="")
-    row.et0_mm, row.weather_source = a.et0_mm, a.weather_source
-    row.net_l, row.need_l, row.gross_l = a.net_l, a.need_l, a.advised_l
-    row.lr, row.efficiency, row.minutes = a.lr, a.efficiency, a.minutes
-    row.ro_share, row.ro_litres, row.brine_avoided_l = a.ro_share, a.ro_litres, a.brine_avoided_l
-    row.explanation, row.notes = ",".join(a.reasons), ",".join(a.notes)
-    row.config_version = a.config_version
-    s.add(row)
-    s.commit()
-    s.refresh(row)
-    return row
-
-
-def invalidate_advice(s: Session, farm_id: int, day: date) -> None:
-    """Drop cached advice from `day` on (e.g. after a new salinity reading)."""
-    for r in s.exec(select(AdviceDaily).where(AdviceDaily.farm_id == farm_id, AdviceDaily.date >= day)):
-        s.delete(r)
-    s.commit()
+    return save_daily(
+        s, AdviceDaily, farm.id, today,
+        et0_mm=a.et0_mm, weather_source=a.weather_source,
+        net_l=a.net_l, need_l=a.need_l, gross_l=a.advised_l,
+        lr=a.lr, efficiency=a.efficiency, minutes=a.minutes,
+        ro_share=a.ro_share, ro_litres=a.ro_litres, brine_avoided_l=a.brine_avoided_l,
+        explanation=",".join(a.reasons), notes=",".join(a.notes), config_version=a.config_version,
+    )
 
 
 # ---- Results ----------------------------------------------------------------------------
@@ -159,8 +181,11 @@ def farm_results(s: Session, farm: Farm, today: date, cfg: AdviceConfig = DEFAUL
         if farm.has_ro and a is not None and a.ro_share is not None:
             share = a.ro_share
             applied = lg.actual_litres_per_palm * palms
-            ro_l += share * applied
-            brine_avoided += (1 - share) * applied * ratio
+            ro_day = share * applied
+            if farm.ro_output_lph:
+                ro_day = min(ro_day, farm.ro_output_lph * cfg.ro_max_hours_per_day)
+            ro_l += ro_day
+            brine_avoided += (applied - ro_day) * ratio
 
     readings = s.exec(select(Reading).where(Reading.farm_id == farm.id, Reading.date <= today)).all()
     latest = max(readings, key=lambda r: r.date, default=None)
@@ -192,7 +217,13 @@ def farm_code(index: int) -> str:
 
 
 def all_farms(s: Session) -> list[Farm]:
-    return list(s.exec(select(Farm).order_by(col(Farm.id))))
+    """Real farms only: the demo farm's made-up numbers must not count as results."""
+    return list(s.exec(select(Farm).where(Farm.token != DEMO_TOKEN).order_by(col(Farm.id))))
+
+
+def csv_text(v: str) -> str:
+    """Stop spreadsheets from running a name such as '=1+1' as a formula."""
+    return "'" + v if v[0] in "=+-@" else v
 
 
 CSV_FIELDS = [
@@ -206,10 +237,10 @@ def export_csv(s: Session, today: date, anonymize: bool = True) -> str:
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=CSV_FIELDS)
     w.writeheader()
-    for i, farm in enumerate(all_farms(s)):
+    for farm in all_farms(s):
         r = farm_results(s, farm, today)
         w.writerow({
-            "farm": farm_code(i) if anonymize else farm.farm_name,
+            "farm": farm_code(farm.id - 1) if anonymize else csv_text(farm.farm_name),
             "palms": farm.palms,
             "irrigation_type": farm.irrigation_type,
             "has_ro": farm.has_ro,

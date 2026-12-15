@@ -10,10 +10,11 @@ from sqlmodel import SQLModel
 
 from app import main
 from app.db import engine
+from app.security import limiter
 from app.weather import DayWeather, WeatherError
 
 DAY0 = date(2026, 12, 14)
-ADMIN = {"X-Admin-Password": "secret"}
+ADMIN = {"X-Admin-Password": "test-password"}
 
 FARM = {
     "farm_name": "Al Nakheel Farm",
@@ -28,6 +29,7 @@ FARM = {
     "baseline_value": 400,
     "baseline_unit": "litres",
     "consent": True,
+    "consent_transfer": True,
 }
 
 
@@ -52,6 +54,7 @@ class Env:
 def env():
     SQLModel.metadata.drop_all(engine)
     SQLModel.metadata.create_all(engine)
+    limiter.reset()
     e = Env()
     main.app.dependency_overrides[main.get_today] = lambda: e.today
     main.app.dependency_overrides[main.get_fetcher] = lambda: e.fetch
@@ -148,7 +151,7 @@ def test_weather_down_uses_last_good_day(env):
 
 
 def test_ro_farm_gets_blend(env):
-    token = make_farm(env, has_ro=True, ro_output_lph=500)
+    token = make_farm(env, has_ro=True, ro_output_lph=2000)
     env.client.post(f"/api/farms/{token}/readings", json={"ec_well": 6.0, "ec_ro": 0.5})
     t = env.client.get(f"/api/farms/{token}/today").json()
     assert t["ro_percent"] == 60 and t["well_percent"] == 40
@@ -222,13 +225,13 @@ def test_results_savings_only_logged_days(env):
 
 
 def test_results_ro_hours_and_brine(env):
-    token = make_farm(env, has_ro=True, ro_output_lph=500)
+    token = make_farm(env, has_ro=True, ro_output_lph=2000)
     env.client.post(f"/api/farms/{token}/readings", json={"ec_well": 6.0, "ec_ro": 0.5})
     env.client.get(f"/api/farms/{token}/today")                   # 60% RO
     env.client.post(f"/api/farms/{token}/logs", json={"actual_litres_per_palm": 350})
     r = env.client.get(f"/api/farms/{token}/results").json()
     applied = 350 * 100
-    assert r["ro_hours_total"] == pytest.approx(0.6 * applied / 500, abs=0.1)
+    assert r["ro_hours_total"] == pytest.approx(0.6 * applied / 2000, abs=0.1)
     assert r["brine_avoided_total_l"] == pytest.approx(0.4 * applied * 0.35 / 0.65, abs=1)
 
 

@@ -14,6 +14,9 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+DEMO_TOKEN = "demo-liwa"  # fixed link; fake data, never counted in results
+
+
 class Farm(SQLModel, table=True):
     __tablename__ = "farms"
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -35,6 +38,17 @@ class Farm(SQLModel, table=True):
     consent_at: datetime
     created_at: datetime = Field(default_factory=utcnow)
     start_date: dt.date                          # UAE date the farm joined (for step-down weeks)
+
+
+class Consent(SQLModel, table=True):
+    """Proof of what the farmer agreed to, and when."""
+    __tablename__ = "consents"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    version: str
+    storage: bool
+    transfer_abroad: bool
+    given_at: datetime = Field(default_factory=utcnow)
 
 
 class WeatherDaily(SQLModel, table=True):
