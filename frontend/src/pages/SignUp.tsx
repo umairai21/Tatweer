@@ -1,34 +1,29 @@
-import { Check, Copy, Droplets, LocateFixed, Loader2 } from "lucide-react";
+import { Check, Copy, Droplets, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, type IrrigationType } from "../api";
-import { BigButton, Card, Choice, Field, Note, NumInput, errorText, inputCls, num } from "../components/ui";
+import FarmDetails, { detailErrors, emptyDetails, toContact } from "../components/FarmDetails";
+import { BigButton, Card, Choice, Field, Note, NumInput, Tick, errorText, num } from "../components/ui";
+import { fmt } from "../i18n";
 
-// Default location: Liwa.
-const LIWA = { lat: "23.13", lon: "53.79" };
+// Litres per palm per day. Outside this range we ask the farmer to check the number.
+const USUAL_RANGE = [20, 1000];
+const MAX_LITRES = 5000; // same limit as the API
 
 export default function SignUp() {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
 
-  const [f, setF] = useState({
-    farm_name: "",
-    contact_name: "",
-    phone: "",
-    lat: LIWA.lat,
-    lon: LIWA.lon,
-    palms: "",
-    flow: "",
-    spacing: "8",
-    ro_output: "",
-    baseline: "",
-  });
+  const [details, setDetails] = useState(emptyDetails);
+  const [f, setF] = useState({ palms: "", flow: "", spacing: "8", ro_output: "", baseline: "" });
   const [irrigation, setIrrigation] = useState<IrrigationType>("drip");
   const [hasRo, setHasRo] = useState<"yes" | "no">("no");
   const [unit, setUnit] = useState<"litres" | "minutes">("litres");
+  const [unusualOk, setUnusualOk] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [geo, setGeo] = useState<"idle" | "busy" | "ok" | "fail">("idle");
+  const [consentTransfer, setConsentTransfer] = useState(false);
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -36,57 +31,60 @@ export default function SignUp() {
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
 
-  function locate() {
-    if (!navigator.geolocation) return setGeo("fail");
-    setGeo("busy");
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setF((cur) => ({ ...cur, lat: p.coords.latitude.toFixed(5), lon: p.coords.longitude.toFixed(5) }));
-        setGeo("ok");
-      },
-      () => setGeo("fail"),
-      { timeout: 15000 },
-    );
-  }
+  const [palms, flow, spacing, roOutput, baseline] = [f.palms, f.flow, f.spacing, f.ro_output, f.baseline].map(num);
+  const usual = baseline !== null && unit === "minutes" ? (flow ? baseline * flow : null) : baseline;
+  const unusual = usual !== null && usual > 0 && usual <= MAX_LITRES && (usual < USUAL_RANGE[0] || usual > USUAL_RANGE[1]);
 
-  const flow = num(f.flow);
-  const minutesWithoutFlow = unit === "minutes" && !(flow && flow > 0);
-  const palms = num(f.palms);
-  const baseline = num(f.baseline);
-  const lat = num(f.lat);
-  const lon = num(f.lon);
-  const valid =
-    consent &&
-    f.farm_name.trim() &&
-    f.contact_name.trim() &&
-    palms !== null && palms >= 1 && Number.isInteger(palms) &&
-    baseline !== null && baseline > 0 &&
-    lat !== null && Math.abs(lat) <= 90 &&
-    lon !== null && Math.abs(lon) <= 180 &&
-    !minutesWithoutFlow;
+  /** An empty optional field is fine; anything typed must be a number in range. */
+  const optionalBad = (text: string, n: number | null, max: number) => text.trim() !== "" && (n === null || n <= 0 || n > max);
+
+  const errors: Record<string, string | undefined> = {
+    ...detailErrors(details),
+    palms: palms === null || !Number.isInteger(palms) || palms < 1 || palms > 100_000 ? "errors.palms" : undefined,
+    flow: optionalBad(f.flow, flow, 1000)
+      ? "errors.number"
+      : unit === "minutes" && !flow
+        ? "signup.minutes_need_flow"
+        : undefined,
+    spacing: spacing === null || spacing < 1 || spacing > 30 ? "errors.spacing" : undefined,
+    ro_output: hasRo === "yes" && optionalBad(f.ro_output, roOutput, 1_000_000) ? "errors.number" : undefined,
+    baseline:
+      baseline === null || baseline <= 0
+        ? "errors.number"
+        : usual !== null && usual > MAX_LITRES
+          ? "errors.baseline_high"
+          : unusual && !unusualOk
+            ? "errors.unusual"
+            : undefined,
+    consent: consent && consentTransfer ? undefined : "errors.consent",
+  };
+  const shown = tried ? errors : {};
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!valid) return;
-    setBusy(true);
+    setTried(true);
     setError(null);
+    if (Object.values(errors).some(Boolean)) {
+      setError(t("errors.check"));
+      // Wait for the messages to render, then bring the first one into view.
+      setTimeout(() => document.querySelector("[data-invalid]")?.scrollIntoView({ block: "center" }));
+      return;
+    }
+    setBusy(true);
     try {
       const farm = await api.createFarm({
-        farm_name: f.farm_name.trim(),
-        contact_name: f.contact_name.trim(),
-        phone: f.phone.trim() || null,
-        lat: lat!,
-        lon: lon!,
+        ...toContact(details),
         palms: palms!,
         irrigation_type: irrigation,
-        flow_lpm: flow && flow > 0 ? flow : null,
-        spacing_m: num(f.spacing) || 8,
+        flow_lpm: flow,
+        spacing_m: spacing!,
         has_ro: hasRo === "yes",
-        ro_output_lph: hasRo === "yes" ? num(f.ro_output) : null,
+        ro_output_lph: hasRo === "yes" ? roOutput : null,
         baseline_value: baseline!,
         baseline_unit: unit,
         language: i18n.language === "ar" ? "ar" : "en",
         consent,
+        consent_transfer: consentTransfer,
       });
       setToken(farm.token);
     } catch (err) {
@@ -122,41 +120,13 @@ export default function SignUp() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} className="space-y-5" noValidate>
       <h1 className="text-2xl font-bold text-green-900">{t("signup.title")}</h1>
 
-      <Card className="space-y-4">
-        <Field label={t("signup.farm_name")}>
-          <input className={inputCls} value={f.farm_name} onChange={set("farm_name")} maxLength={100} />
-        </Field>
-        <Field label={t("signup.contact_name")}>
-          <input className={inputCls} value={f.contact_name} onChange={set("contact_name")} maxLength={100} />
-        </Field>
-        <Field label={t("signup.phone")} optional>
-          <input className={inputCls} type="tel" dir="ltr" value={f.phone} onChange={set("phone")} maxLength={30} />
-        </Field>
-      </Card>
+      <FarmDetails value={details} onChange={setDetails} errors={shown} />
 
       <Card className="space-y-4">
-        <p className="font-semibold">{t("signup.location")}</p>
-        <BigButton variant="secondary" onClick={locate} disabled={geo === "busy"}>
-          {geo === "busy" ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <LocateFixed aria-hidden className="h-6 w-6" />}
-          {geo === "busy" ? t("signup.locating") : t("signup.use_location")}
-        </BigButton>
-        {geo === "fail" && <Note kind="warn">{t("signup.location_failed")}</Note>}
-        {geo === "ok" && <Note>{t("signup.location_ok")}</Note>}
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={t("signup.lat")}>
-            <NumInput value={f.lat} onChange={set("lat")} />
-          </Field>
-          <Field label={t("signup.lon")}>
-            <NumInput value={f.lon} onChange={set("lon")} />
-          </Field>
-        </div>
-      </Card>
-
-      <Card className="space-y-4">
-        <Field label={t("signup.palms")}>
+        <Field label={t("signup.palms")} error={shown.palms}>
           <NumInput inputMode="numeric" value={f.palms} onChange={set("palms")} />
         </Field>
         <div>
@@ -167,10 +137,10 @@ export default function SignUp() {
             options={(["drip", "bubbler", "flood"] as const).map((v) => ({ value: v, label: t(`signup.irrigation.${v}`) }))}
           />
         </div>
-        <Field label={t("signup.flow")} hint={t("signup.flow_hint")} optional>
+        <Field label={t("signup.flow")} hint={t("signup.flow_hint")} error={shown.flow} optional>
           <NumInput value={f.flow} onChange={set("flow")} />
         </Field>
-        <Field label={t("signup.spacing")}>
+        <Field label={t("signup.spacing")} error={shown.spacing}>
           <NumInput value={f.spacing} onChange={set("spacing")} />
         </Field>
         <div>
@@ -185,14 +155,13 @@ export default function SignUp() {
           />
         </div>
         {hasRo === "yes" && (
-          <Field label={t("signup.ro_output")} hint={t("signup.ro_output_hint")} optional>
+          <Field label={t("signup.ro_output")} hint={t("signup.ro_output_hint")} error={shown.ro_output} optional>
             <NumInput value={f.ro_output} onChange={set("ro_output")} />
           </Field>
         )}
       </Card>
 
       <Card className="space-y-3">
-        <p className="font-semibold">{t("signup.baseline")}</p>
         <Choice
           value={unit}
           onChange={setUnit}
@@ -201,23 +170,33 @@ export default function SignUp() {
             { value: "minutes", label: t("signup.unit_minutes") },
           ]}
         />
-        <NumInput value={f.baseline} onChange={set("baseline")} aria-label={t("signup.baseline")} />
-        <p className="text-sm text-stone-600">{t("signup.baseline_hint")}</p>
-        {minutesWithoutFlow && <Note kind="warn">{t("signup.minutes_need_flow")}</Note>}
+        <Field label={t("signup.baseline")} hint={t("signup.baseline_hint")} error={shown.baseline}>
+          <NumInput
+            value={f.baseline}
+            onChange={(e) => {
+              setUnusualOk(false);
+              set("baseline")(e);
+            }}
+          />
+        </Field>
+        {unusual && (
+          <Tick checked={unusualOk} onChange={setUnusualOk}>{t("signup.unusual_confirm", { n: fmt(usual, 1) })}</Tick>
+        )}
       </Card>
 
-      <label className="flex items-start gap-3 rounded-2xl border-2 border-stone-300 bg-white p-4 text-lg">
-        <input
-          type="checkbox"
-          className="mt-1 h-7 w-7 shrink-0 accent-green-700"
-          checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
-        />
-        <span>{t("signup.consent")}</span>
-      </label>
+      <Card className="space-y-4">
+        <Tick checked={consent} onChange={setConsent}>{t("signup.consent")}</Tick>
+        <Tick checked={consentTransfer} onChange={setConsentTransfer}>{t("signup.consent_transfer")}</Tick>
+        <p>
+          <Link to="/privacy" target="_blank" className="font-semibold text-green-800 underline">
+            {t("signup.read_privacy")}
+          </Link>
+        </p>
+        {shown.consent && <div data-invalid><Note kind="warn">{t(shown.consent)}</Note></div>}
+      </Card>
 
       {error && <Note kind="warn">{error}</Note>}
-      <BigButton type="submit" disabled={!valid || busy}>
+      <BigButton type="submit" disabled={busy}>
         {busy ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <Check aria-hidden className="h-6 w-6" />}
         {busy ? t("common.saving") : t("signup.submit")}
       </BigButton>

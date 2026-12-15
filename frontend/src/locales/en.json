@@ -7,7 +7,9 @@
     "today": "Today",
     "salinity": "Salt",
     "results": "Results",
-    "switch_language": "العربية"
+    "switch_language": "العربية",
+    "privacy": "Privacy",
+    "my_data": "My data"
   },
   "common": {
     "save": "Save",
@@ -18,9 +20,7 @@
     "retry": "Try again",
     "litres": "litres",
     "l": "L",
-    "minutes": "minutes",
     "optional": "optional",
-    "required": "required",
     "yes": "Yes",
     "no": "No",
     "cancel": "Cancel",
@@ -62,13 +62,17 @@
     "unit_litres": "Litres",
     "unit_minutes": "Minutes",
     "minutes_need_flow": "To use minutes, fill in the water flow above. Or choose litres.",
-    "consent": "We store your farm data to give advice and measure results. Your name will not be shown publicly.",
+    "consent": "I agree that you store my name, phone and farm data to give advice and measure water savings. I can withdraw at any time in My data.",
     "submit": "Register",
     "done_title": "Your farm is ready",
     "save_link": "Save this link. It opens your farm. Keep it private.",
     "copy": "Copy link",
     "copied": "Copied",
-    "go_today": "See today's water"
+    "go_today": "See today's water",
+    "location_default": "Set to central Liwa. Change it if your farm is somewhere else.",
+    "unusual_confirm": "Yes, each palm gets {{n}} litres a day.",
+    "consent_transfer": "I agree that this data is kept on servers outside the UAE.",
+    "read_privacy": "Read the privacy notice"
   },
   "today": {
     "title": "Today's water",
@@ -81,7 +85,8 @@
     "done": "Done",
     "done_question": "How much did you give each palm?",
     "logged": "Done. You gave {{n}} litres per palm.",
-    "change": "Change"
+    "change": "Change",
+    "guidance": "This is guidance only. Watch your palms, and ask an agricultural adviser if you are unsure."
   },
   "reasons": {
     "hotter": "Hotter than yesterday",
@@ -92,20 +97,21 @@
   },
   "notes": {
     "stepping_down": "We lower your water step by step, so the palms stay safe.",
-    "above_baseline": "Very hot day: your palms need more than usual today.",
+    "above_baseline": "Your palms need more than your usual amount today.",
     "min_need_applied": "We never advise less than your palms' safe minimum.",
     "no_ec_reading": "Add a salt reading for better advice.",
     "weather_last_good": "Weather service is down. Using your last weather data.",
     "weather_monthly_average": "Weather service is down. Using normal weather for this month.",
     "ro_ineffective": "Your RO reading looks wrong: it is not less salty than the well. Please check it.",
-    "ro_not_needed": ""
+    "ro_not_needed": "",
+    "ro_limited": "Your RO unit cannot make enough water for the best mix. This is the most it can make in a day."
   },
   "salinity": {
     "title": "Weekly salt check",
-    "intro": "Once a week, measure your water with an EC meter (dS/m).",
-    "ec_well": "Well water EC (dS/m)",
-    "ec_ro": "RO water EC (dS/m)",
-    "ec_brine": "Brine (reject) EC (dS/m)",
+    "intro": "Once a week, measure your water with an EC meter. Choose the unit your meter shows.",
+    "ec_well": "Well water EC",
+    "ec_ro": "RO water EC",
+    "ec_brine": "Brine (reject) EC",
     "saved": "Saved. Today's advice is updated.",
     "chart_title": "Well water salt over time",
     "chart_axis": "EC (dS/m)",
@@ -137,6 +143,56 @@
     "export": "Export CSV",
     "anonymize": "Replace names with codes (Farm A, Farm B)",
     "open": "Open",
-    "no_farms": "No farms yet."
+    "no_farms": "No farms yet.",
+    "sign_out": "Sign out"
+  },
+  "errors": {
+    "required": "Please fill this in.",
+    "check": "Please fix the fields marked in red.",
+    "number": "Enter a valid number.",
+    "phone": "Enter a valid phone number, or leave it empty.",
+    "lat": "Enter a latitude in the UAE, from 22.5 to 26.5.",
+    "lon": "Enter a longitude in the UAE, from 51 to 56.6.",
+    "palms": "Enter a whole number, 1 or more.",
+    "spacing": "Enter a distance from 1 to 30 metres.",
+    "baseline_high": "This is more than 5,000 litres per palm per day. Please check it.",
+    "unusual": "Please check this number and tick the box below.",
+    "consent": "We need both agreements to register your farm.",
+    "ec_unit": "This is too high for dS/m. If your meter shows µS/cm, choose it above.",
+    "range": "A number is outside the allowed range. Please check it.",
+    "busy": "Too many requests. Please wait a few minutes and try again.",
+    "server": "Our server had a problem. Please try again soon.",
+    "demo": "The demo farm cannot be changed or deleted.",
+    "page": "This page does not exist."
+  },
+  "mydata": {
+    "title": "My data",
+    "correct": "Save my details",
+    "corrected": "Your details are saved.",
+    "download_hint": "Get a copy of everything we store about your farm.",
+    "download": "Download my data",
+    "delete_hint": "Withdraw your agreement and delete your farm and all its records.",
+    "delete": "Delete my farm",
+    "delete_confirm": "This cannot be undone. Delete everything?",
+    "delete_yes": "Yes, delete everything"
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "who_title": "Who we are",
+    "who": "Liwa Farm Assistant is run by team CODEV - Alpha, a Tatweer Hackathon project.",
+    "what_title": "What we store",
+    "what": "Your name, phone (if you give it), farm name, farm details, water logs and salt readings. Your location is rounded to about 1 km. We use no advertising or tracking.",
+    "why_title": "Why",
+    "why": "To calculate your daily water advice and measure water savings. Hackathon results use codes such as Farm A, never your name or phone.",
+    "where_title": "Where it goes",
+    "where": "Our hosting providers (Vercel, Render and Supabase) may keep the data on servers outside the UAE. The weather service Open-Meteo receives only the rounded location. We do not sell your data.",
+    "how_long_title": "How long",
+    "how_long": "Until you delete it. If you record nothing for 12 months, we delete it automatically.",
+    "rights_title": "Your choices",
+    "rights": "Open your farm and choose My data to see, correct, download or delete your data. Deleting it withdraws your agreement. You can also complain to the UAE data protection regulator.",
+    "advice_title": "About the advice",
+    "advice": "A fixed formula calculates your water amount from the weather and your farm details. It is guidance, and you decide how much to water.",
+    "contact_title": "Contact",
+    "contact": "Ask the team member who gave you your farm link."
   }
 }

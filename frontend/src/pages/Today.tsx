@@ -16,7 +16,7 @@ export default function Today() {
 
   const d = data;
   const notes = d.notes.filter((n) => t(`notes.${n}`, { defaultValue: "" }));
-  const warnNotes = new Set(["weather_last_good", "weather_monthly_average", "ro_ineffective", "above_baseline"]);
+  const warnNotes = new Set(["weather_last_good", "weather_monthly_average", "ro_ineffective", "ro_limited", "above_baseline"]);
 
   return (
     <div className="space-y-4">
@@ -75,6 +75,7 @@ export default function Today() {
         ),
       )}
 
+      <p className="px-1 text-base text-stone-600">{t("today.guidance")}</p>
     </div>
   );
 }
@@ -104,7 +105,7 @@ function DoneBox({ token, today, onLogged }: { token: string; today: TodayData; 
 
   async function save() {
     const n = num(value);
-    if (n === null || n < 0) return;
+    if (n === null || n < 0) return setError(t("errors.number"));
     setBusy(true);
     setError(null);
     try {
@@ -159,7 +160,7 @@ function DoneBox({ token, today, onLogged }: { token: string; today: TodayData; 
       )}
       <NumInput value={value} onChange={(e) => setValue(e.target.value)} aria-label={t("today.done_question")} />
       {error && <Note kind="warn">{error}</Note>}
-      <BigButton onClick={save} disabled={busy || num(value) === null}>
+      <BigButton onClick={save} disabled={busy}>
         {busy ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <CheckCircle2 aria-hidden className="h-6 w-6" />}
         {busy ? t("common.saving") : t("common.save")}
       </BigButton>

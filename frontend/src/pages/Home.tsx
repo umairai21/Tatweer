@@ -1,13 +1,14 @@
 import { ClipboardPen, Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { BigButton, Card } from "../components/ui";
+import { BigButton, Card, Note } from "../components/ui";
 
-export default function Home() {
+export default function Home({ notFound = false }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   return (
     <div className="space-y-5">
+      {notFound && <Note kind="warn">{t("errors.page")}</Note>}
       <Card>
         <h1 className="mb-3 text-2xl font-bold text-green-900">{t("app.tagline")}</h1>
         <p className="text-lg leading-relaxed">{t("home.intro")}</p>

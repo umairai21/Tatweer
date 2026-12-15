@@ -10,6 +10,8 @@ import Today from "./pages/Today";
 const Salinity = lazy(() => import("./pages/Salinity"));
 const Results = lazy(() => import("./pages/Results"));
 const Team = lazy(() => import("./pages/Team"));
+const MyData = lazy(() => import("./pages/MyData"));
+const Privacy = lazy(() => import("./pages/Privacy"));
 
 export default function App() {
   return (
@@ -21,8 +23,10 @@ export default function App() {
           <Route path="f/:token" element={<Today />} />
           <Route path="f/:token/salinity" element={<Salinity />} />
           <Route path="f/:token/results" element={<Results />} />
+          <Route path="f/:token/data" element={<MyData />} />
           <Route path="team" element={<Team />} />
-          <Route path="*" element={<Home />} />
+          <Route path="privacy" element={<Privacy />} />
+          <Route path="*" element={<Home notFound />} />
         </Route>
       </Routes>
     </Suspense>
