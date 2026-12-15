@@ -14,6 +14,7 @@ Run `python -m app.weather [lat lon]` to try a live fetch.
 from __future__ import annotations
 
 import sys
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional, Protocol
@@ -25,6 +26,7 @@ from .advice.formulas import SOURCE_LIVE, WeatherInputs, resolve_et0
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_S = 8.0
+RETRY_PAUSE_S = 60.0
 
 # UAE has no daylight saving, so a fixed UTC+4 offset is exact (and avoids
 # needing tzdata on Windows).
@@ -90,6 +92,22 @@ def _opt(values, i) -> Optional[float]:
     if not values or i >= len(values) or values[i] is None:
         return None
     return float(values[i])
+
+
+_retry_after = 0.0  # time.monotonic() before which Open-Meteo is not called again
+
+
+def fetch_daily_shared(lat: float, lon: float) -> list[DayWeather]:
+    """fetch_daily with a pause after a failure, so an outage does not make every
+    visitor wait for the timeout."""
+    global _retry_after
+    if time.monotonic() < _retry_after:
+        raise WeatherError("paused after a recent failure")
+    try:
+        return fetch_daily(lat, lon)
+    except WeatherError:
+        _retry_after = time.monotonic() + RETRY_PAUSE_S
+        raise
 
 
 # ---- Cache -----------------------------------------------------------------------

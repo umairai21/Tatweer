@@ -13,33 +13,42 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, col, select
 
-from . import services, settings
+from . import privacy, services, settings
 from .advice.formulas import baseline_litres_from_minutes
-from .db import get_session, init_db
-from .models import Farm, Log, Reading
+from .db import engine, get_session, init_db
+from .models import DEMO_TOKEN, Consent, Farm, Log, Reading
 from .schemas import (
-    AdminFarmRow, FarmCreate, FarmOut, LogIn, LogOut, ReadingIn, ReadingOut,
-    ReadingsOut, ResultsOut, TodayOut,
+    MAX_LITRES_PER_PALM, AdminFarmRow, FarmContact, FarmCreate, FarmOut, LogIn, LogOut,
+    ReadingIn, ReadingOut, ReadingsOut, ResultsOut, TodayOut,
 )
-from .weather import fetch_daily, uae_today
+from .security import ProtectionMiddleware, client_ip, limiter, log
+from .weather import fetch_daily_shared, uae_today
+
+SIGNUPS_PER_HOUR = 20
+ADMIN_FAILURES, ADMIN_WINDOW_S = 5, 15 * 60
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    with Session(engine) as s:
+        log.info("retention: deleted %d inactive farms", privacy.purge_inactive(s, uae_today()))
     yield
 
 
-app = FastAPI(title="Liwa Farm Assistant API", lifespan=lifespan)
+app = FastAPI(title="Liwa Farm Assistant API", lifespan=lifespan, redoc_url=None)
+# The last middleware added runs first. CORS wraps the rest, so the web app can
+# also read error and limit responses.
+app.add_middleware(ProtectionMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.FRONTEND_ORIGINS,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "X-Admin-Password"],
 )
 
 
@@ -50,7 +59,7 @@ def get_today() -> date:
 
 
 def get_fetcher():
-    return fetch_daily
+    return fetch_daily_shared
 
 
 def get_farm(token: str, s: Session = Depends(get_session)) -> Farm:
@@ -60,10 +69,24 @@ def get_farm(token: str, s: Session = Depends(get_session)) -> Farm:
     return farm
 
 
-def require_admin(x_admin_password: Optional[str] = Header(default=None)) -> None:
+def get_own_farm(farm: Farm = Depends(get_farm)) -> Farm:
+    if farm.token == DEMO_TOKEN:
+        raise HTTPException(403, "the demo farm cannot be changed or deleted")
+    return farm
+
+
+def limit(key: tuple, times: int, window_s: int, count: bool = True) -> None:
+    if wait := limiter.hit(key, times, window_s, count):
+        raise HTTPException(429, "too many requests", headers={"Retry-After": str(wait)})
+
+
+def require_admin(request: Request, x_admin_password: Optional[str] = Header(default=None)) -> None:
     if not settings.ADMIN_PASSWORD:
         raise HTTPException(503, "team page disabled: ADMIN_PASSWORD not set")
-    if not x_admin_password or not secrets.compare_digest(x_admin_password, settings.ADMIN_PASSWORD):
+    failures = ("admin", client_ip(request.scope)), ADMIN_FAILURES, ADMIN_WINDOW_S
+    limit(*failures, count=False)
+    if not secrets.compare_digest((x_admin_password or "").encode(), settings.ADMIN_PASSWORD.encode()):
+        limit(*failures)
         raise HTTPException(401, "wrong admin password")
 
 
@@ -88,19 +111,24 @@ def health():
 # ---- Farms -------------------------------------------------------------------------------
 
 @app.post("/api/farms", response_model=FarmOut, status_code=201)
-def create_farm(body: FarmCreate, s: Session = Depends(get_session), today: date = Depends(get_today)):
+def create_farm(request: Request, body: FarmCreate, s: Session = Depends(get_session),
+                today: date = Depends(get_today)):
+    limit(("signup", client_ip(request.scope)), SIGNUPS_PER_HOUR, 3600)
     baseline = (
         baseline_litres_from_minutes(body.baseline_value, body.flow_lpm)
         if body.baseline_unit == "minutes" else body.baseline_value
     )
     farm = Farm(
         token=secrets.token_urlsafe(16),
-        **body.model_dump(exclude={"baseline_value", "baseline_unit", "consent"}),
+        **body.model_dump(exclude={"baseline_value", "baseline_unit", "consent", "consent_transfer"}),
         baseline_litres_per_palm=baseline,
         consent_at=datetime.now(timezone.utc),
         start_date=today,
     )
     s.add(farm)
+    s.flush()
+    s.add(Consent(farm_id=farm.id, version=privacy.CONSENT_VERSION,
+                  storage=body.consent, transfer_abroad=body.consent_transfer))
     s.commit()
     s.refresh(farm)
     return FarmOut.model_validate(farm, from_attributes=True)
@@ -109,6 +137,26 @@ def create_farm(body: FarmCreate, s: Session = Depends(get_session), today: date
 @app.get("/api/farms/{token}", response_model=FarmOut)
 def read_farm(farm: Farm = Depends(get_farm)):
     return FarmOut.model_validate(farm, from_attributes=True)
+
+
+@app.patch("/api/farms/{token}", response_model=FarmOut)
+def correct_farm(body: FarmContact, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
+    farm.sqlmodel_update(body.model_dump())
+    s.add(farm)
+    s.commit()
+    s.refresh(farm)
+    return FarmOut.model_validate(farm, from_attributes=True)
+
+
+@app.delete("/api/farms/{token}", status_code=204)
+def delete_farm(farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
+    """Withdraw consent: removes the farm and everything stored about it."""
+    privacy.delete_farm(s, farm)
+
+
+@app.get("/api/farms/{token}/export")
+def export_farm(farm: Farm = Depends(get_farm), s: Session = Depends(get_session)):
+    return privacy.export_farm(s, farm)
 
 
 @app.get("/api/farms/{token}/today", response_model=TodayOut)
@@ -156,11 +204,9 @@ def log_done(
         litres = baseline_litres_from_minutes(body.actual_minutes_per_palm, farm.flow_lpm)
     else:
         litres = body.actual_litres_per_palm
-    row = s.exec(select(Log).where(Log.farm_id == farm.id, Log.date == day)).first()
-    row = row or Log(farm_id=farm.id, date=day, actual_litres_per_palm=0)
-    row.actual_litres_per_palm = litres
-    s.add(row)
-    s.commit()
+    if litres > MAX_LITRES_PER_PALM:
+        raise HTTPException(422, "amount is too high")
+    services.save_daily(s, Log, farm.id, day, actual_litres_per_palm=litres)
     return LogOut(date=day, actual_litres_per_palm=round(litres, 1))
 
 
@@ -170,15 +216,14 @@ def add_reading(
     farm: Farm = Depends(get_farm),
     s: Session = Depends(get_session),
     today: date = Depends(get_today),
+    fetch=Depends(get_fetcher),
 ):
     day = check_day(farm, body.date, today)
-    row = s.exec(select(Reading).where(Reading.farm_id == farm.id, Reading.date == day)).first()
-    row = row or Reading(farm_id=farm.id, date=day, ec_well=0)
-    row.ec_well, row.ec_ro, row.ec_brine = body.ec_well, body.ec_ro, body.ec_brine
-    s.add(row)
-    s.commit()
-    # New salinity changes leaching and RO blend: recompute advice from that day on.
-    services.invalidate_advice(s, farm.id, day)
+    services.save_daily(s, Reading, farm.id, day, ec_well=body.ec_well, ec_ro=body.ec_ro,
+                        ec_brine=body.ec_brine)
+    # New salinity changes leaching and the RO mix. Past days keep the advice that
+    # the farmer already followed.
+    services.get_today_advice(s, farm, today, fetch, recompute=True)
     return ReadingOut(date=day, ec_well=body.ec_well, ec_ro=body.ec_ro, ec_brine=body.ec_brine)
 
 
@@ -214,10 +259,10 @@ def results(farm: Farm = Depends(get_farm), s: Session = Depends(get_session),
 @app.get("/api/admin/farms", response_model=list[AdminFarmRow], dependencies=[Depends(require_admin)])
 def admin_farms(s: Session = Depends(get_session), today: date = Depends(get_today)):
     out = []
-    for i, farm in enumerate(services.all_farms(s)):
+    for farm in services.all_farms(s):
         r = services.farm_results(s, farm, today)
         out.append(AdminFarmRow(
-            code=services.farm_code(i), farm_name=farm.farm_name, token=farm.token,
+            code=services.farm_code(farm.id - 1), farm_name=farm.farm_name, token=farm.token,
             palms=farm.palms, has_ro=farm.has_ro, days_active=r.days_active,
             days_logged=r.days_logged, litres_saved_total=round(r.litres_saved_total),
             latest_ec_well=r.latest_ec_well, ec_warning=r.ec_warning,

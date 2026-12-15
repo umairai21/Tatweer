@@ -16,11 +16,11 @@ from datetime import datetime, timedelta, timezone
 from sqlmodel import Session, select
 
 from .db import engine, init_db
-from .models import AdviceDaily, Farm, Log, Reading, WeatherDaily
+from .models import DEMO_TOKEN, Farm, Log, Reading
+from .privacy import delete_farm
 from .services import get_today_advice
 from .weather import WeatherError, uae_today
 
-DEMO_TOKEN = "demo-liwa"
 HISTORY_DAYS = 21
 # Fake "Done" logs: the farmer follows the step-down from a 400 L baseline.
 DEMO_LOGS = [345] * 7 + [300] * 7 + [270] * 6
@@ -41,12 +41,7 @@ def seed(if_missing: bool = False) -> str:
         if old and if_missing:
             return DEMO_TOKEN
         if old:
-            for model in (AdviceDaily, Log, Reading, WeatherDaily):
-                for row in s.exec(select(model).where(model.farm_id == old.id)):
-                    s.delete(row)
-            s.commit()  # children first: Postgres enforces the foreign keys
-            s.delete(old)
-            s.commit()
+            delete_farm(s, old)
 
         farm = Farm(
             token=DEMO_TOKEN,
@@ -59,7 +54,7 @@ def seed(if_missing: bool = False) -> str:
             flow_lpm=8.0,
             spacing_m=8.0,
             has_ro=True,
-            ro_output_lph=600.0,
+            ro_output_lph=2000.0,
             baseline_litres_per_palm=400.0,
             consent_at=datetime.now(timezone.utc),
             start_date=start,
