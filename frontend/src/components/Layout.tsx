@@ -26,6 +26,10 @@ export default function Layout() {
 
       <main className="flex-1 px-4 py-5 pb-28">
         <Outlet />
+        <footer className="mt-8 flex justify-center gap-6 text-base text-stone-600">
+          <Link to="/privacy" className="underline">{t("nav.privacy")}</Link>
+          {token && <Link to={`/f/${token}/data`} className="underline">{t("nav.my_data")}</Link>}
+        </footer>
       </main>
 
       {token && (

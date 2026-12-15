@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Reading } from "../api";
-import { BigButton, Card, ErrorBox, Field, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
+import { BigButton, Card, Choice, ErrorBox, Field, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
 import { fmt } from "../i18n";
 
 // Single series: one validated hue (passes contrast vs white), text stays in text inks.
@@ -17,19 +17,35 @@ export default function Salinity() {
   const { t } = useTranslation();
   const { data, error, loading, reload } = useLoad(() => api.readings(token), [token]);
   const [form, setForm] = useState({ well: "", ro: "", brine: "" });
+  const [unit, setUnit] = useState<"dS/m" | "µS/cm">("dS/m");
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const well = num(form.well);
-  const valid = well !== null && well > 0;
+  const toDs = (v: string) => {
+    const n = num(v);
+    return n !== null && unit === "µS/cm" ? n / 1000 : n;
+  };
+  const values = { well: toDs(form.well), ro: toDs(form.ro), brine: toDs(form.brine) };
+  const problem = (k: keyof typeof form, max: number) => {
+    const n = values[k];
+    if (k !== "well" && form[k].trim() === "") return undefined;
+    if (n === null || n < 0 || (k === "well" && n === 0)) return "errors.number";
+    if (n > max) return unit === "dS/m" ? "errors.ec_unit" : "errors.number";
+  };
+  // Limits match backend/app/schemas.py.
+  const errors = { well: problem("well", 100), ro: problem("ro", 100), brine: problem("brine", 200) };
+  const shown: Partial<typeof errors> = tried ? errors : {};
 
   async function save() {
-    if (!valid) return;
-    setBusy(true);
+    setTried(true);
     setMsg(null);
+    if (Object.values(errors).some(Boolean)) return;
+    setBusy(true);
     try {
-      await api.addReading(token, { ec_well: well!, ec_ro: num(form.ro), ec_brine: num(form.brine) });
+      await api.addReading(token, { ec_well: values.well!, ec_ro: values.ro, ec_brine: values.brine });
       setForm({ well: "", ro: "", brine: "" });
+      setTried(false);
       setMsg({ ok: true, text: t("salinity.saved") });
       reload();
     } catch (e) {
@@ -53,17 +69,18 @@ export default function Salinity() {
 
       <Card className="space-y-4">
         <p className="text-lg">{t("salinity.intro")}</p>
-        <Field label={t("salinity.ec_well")}>
+        <Choice value={unit} onChange={setUnit} options={(["dS/m", "µS/cm"] as const).map((v) => ({ value: v, label: v }))} />
+        <Field label={t("salinity.ec_well")} error={shown.well}>
           <NumInput value={form.well} onChange={(e) => setForm({ ...form, well: e.target.value })} />
         </Field>
-        <Field label={t("salinity.ec_ro")} optional>
+        <Field label={t("salinity.ec_ro")} error={shown.ro} optional>
           <NumInput value={form.ro} onChange={(e) => setForm({ ...form, ro: e.target.value })} />
         </Field>
-        <Field label={t("salinity.ec_brine")} optional>
+        <Field label={t("salinity.ec_brine")} error={shown.brine} optional>
           <NumInput value={form.brine} onChange={(e) => setForm({ ...form, brine: e.target.value })} />
         </Field>
         {msg && <Note kind={msg.ok ? "info" : "warn"}>{msg.text}</Note>}
-        <BigButton onClick={save} disabled={!valid || busy}>
+        <BigButton onClick={save} disabled={busy}>
           {busy ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <CheckCircle2 aria-hidden className="h-6 w-6" />}
           {busy ? t("common.saving") : t("common.save")}
         </BigButton>
@@ -139,8 +156,8 @@ function ReadingsTable({ readings }: { readings: Reading[] }) {
       <thead>
         <tr className="border-b border-stone-200 text-stone-600">
           <th className="py-1 pe-3 text-start align-bottom font-semibold">&nbsp;</th>
-          <th className="py-1 pe-3 text-start align-bottom font-semibold">{t("salinity.ec_well")}</th>
-          <th className="py-1 pe-3 text-start align-bottom font-semibold">{t("salinity.ec_ro")}</th>
+          <th className="py-1 pe-3 text-start align-bottom font-semibold">{t("salinity.ec_well")} (dS/m)</th>
+          <th className="py-1 pe-3 text-start align-bottom font-semibold">{t("salinity.ec_ro")} (dS/m)</th>
         </tr>
       </thead>
       <tbody>
