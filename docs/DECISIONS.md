@@ -16,12 +16,12 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 12. **UAE time uses a fixed UTC+4 offset.** The UAE has no daylight saving, and this avoids needing the `tzdata` package on Windows.
 13. **The weather cache sits behind a small storage interface** (`WeatherStore`). Step 2 uses an in-memory store; step 3 swaps in the `weather_daily` database table with no change to the logic.
 14. **SQLite for local dev and tests; Postgres (Supabase) in production.** Same code, chosen by `DATABASE_URL`. Tables are created on startup. There are no migrations yet, so a column change needs a fresh database or a manual `ALTER`.
-15. **Advice is cached per farm per day** in `advice_daily`. It's reused only if it was built on live weather and the current `CONFIG_VERSION`. A new salinity reading deletes cached advice from that day on, so it gets recomputed.
+15. **Advice is cached per farm per day** in `advice_daily`. It's reused only if it was built on live weather and the current `CONFIG_VERSION`. A new salinity reading recomputes today's advice. Past days keep the advice the farmer already followed, so past results don't change.
 16. **Step-down weeks count from the farm's `start_date`** (the UAE date of sign-up).
 17. **One Done log and one salinity reading per farm per day.** Sending again that day replaces the earlier value. A log can't be dated in the future or before sign-up.
-18. **RO hours need the RO unit's output (L/h)**, so we added an optional `ro_output_lph` field to the farm. Without it, RO hours aren't shown. RO hours and brine avoided are counted only on logged days that have stored advice (we need that day's blend share).
+18. **RO hours need the RO unit's output (L/h)**, so we added an optional `ro_output_lph` field to the farm. Without it, RO hours aren't shown. RO hours and brine avoided are counted only on logged days that have stored advice (we need that day's blend share), and never more than 24 hours a day.
 19. **The salinity warning** compares the latest well EC with the oldest reading in the 28 days before it, and warns if it's more than 5% higher. The thresholds are in config.
-20. **The CSV export is anonymised by default** (Farm A, Farm B, …). Add `?anonymize=false` to include names. Contact names and phones are never exported.
+20. **The CSV export is anonymised by default** (Farm A, Farm B, …). Add `?anonymize=false` to include names. Codes follow the farm id, so a farm keeps its code when another is deleted. The demo farm is left out. Contact names and phones are never exported.
 21. **The team page is off unless `ADMIN_PASSWORD` is set.** The password goes in the `X-Admin-Password` header.
 22. **The demo farm has a fixed token, `demo-liwa`**, so its link never changes. Re-running the seed resets it.
 23. **Western digits (0–9) in both languages.** Numbers show as 160, not ١٦٠. They're common in the UAE and easier to match against pump timers and meters. Inputs still accept Arabic-Indic digits typed on Arabic keyboards.
@@ -32,3 +32,9 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 28. **The salinity, results and team pages load on demand**, so the Today screen loads quickly on a phone. The chart library is large.
 29. **The Done button sits right under the main number**, so it's visible without scrolling on a small phone.
 30. **On server start, the demo farm is created only if missing** (`python -m app.seed --if-missing`). Restarts on Render's free plan don't wipe it. Run `python -m app.seed` to reset it.
+31. **The last RO salinity is kept.** The RO field is optional, so an empty field means "not measured", not "use the default".
+32. **Only UAE locations are accepted** (a box, latitude 22.5 to 26.5 and longitude 51 to 56.6), because the constants are for farms here. It also covers some land just across the borders.
+33. **At most 5,000 litres per palm per day**, for the usual amount and for logs. Higher is a typing mistake. The form also asks the farmer to confirm anything under 20 or over 1,000.
+34. **A comma before three digits separates thousands** (`1,000` = 1000). Any other comma is a decimal (`4,5` = 4.5). The form shows how it read the number.
+35. **Rate limits are kept in memory.** One free server doesn't need a shared store.
+36. **Privacy choices** are in [PRIVACY.md](PRIVACY.md).

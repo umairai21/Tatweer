@@ -12,11 +12,13 @@ services:
     startCommand: python -m app.seed --if-missing && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: CLIENT_IP_HEADER    # visitor address set by Render's Cloudflare edge, for rate limits
+        value: cf-connecting-ip
       - key: PYTHON_VERSION
         value: "3.12.5"
       - key: DATABASE_URL        # Supabase "Session pooler" connection string
         sync: false
-      - key: ADMIN_PASSWORD      # shared password for the team page
+      - key: ADMIN_PASSWORD      # team page password, 12 characters or more
         sync: false
       - key: FRONTEND_ORIGINS    # e.g. https://liwa-farm.vercel.app
         sync: false
