@@ -212,11 +212,11 @@ BASE_WX = f.WeatherInputs(et0_mm=8.0)
 
 def test_compute_advice_worked_example():
     a = f.compute_advice(BASE_FARM, BASE_WX, CFG)
-    # ETc 7.2, net 230.4, no EC reading -> default 4.0 -> LR 0.25, drip 0.9
-    assert a.net_l == pytest.approx(230.4)
+    # ETc 7.6, net 218.88, no EC reading -> default 4.0 -> LR 0.25, drip 0.9
+    assert a.net_l == pytest.approx(218.88)
     assert a.lr == pytest.approx(0.25)
-    assert a.need_l == pytest.approx(230.4 / 0.675)
-    assert a.advised_l == pytest.approx(230.4 / 0.675)  # above the 340 L week-1 floor
+    assert a.need_l == pytest.approx(218.88 / 0.675)
+    assert a.advised_l == pytest.approx(340)  # week 1: at most 15% below the usual 400 L
     assert a.minutes == pytest.approx(a.advised_l / 8)
     assert a.farm_total_l == pytest.approx(a.advised_l * 100)
     assert "no_ec_reading" in a.notes
@@ -232,12 +232,21 @@ def test_compute_advice_no_flow_hides_minutes():
 def test_compute_advice_kc_override():
     a = f.compute_advice(replace(BASE_FARM, kc_override=0.45), BASE_WX, CFG)
     assert a.kc == 0.45
-    assert a.net_l == pytest.approx(8.0 * 0.45 * 64 * 0.5)
+    assert a.net_l == pytest.approx(8.0 * 0.45 * 64 * CFG.cover_factor)
 
 
 def test_compute_advice_default_spacing():
     a = f.compute_advice(replace(BASE_FARM, spacing_m=None), BASE_WX, CFG)
-    assert a.net_l == pytest.approx(230.4)
+    assert a.net_l == pytest.approx(218.88)
+
+
+def test_need_matches_uae_trial():
+    # Al-Muaini et al. 2019: 210 L a day on average for palms at 8 x 8 m and 5 dS/m.
+    # Their canopies covered about 0.30 of the ground (see docs/FORMULAS.md).
+    et0 = sum(CFG.monthly_et0_mm.values()) / 12
+    a = f.compute_advice(replace(BASE_FARM, ec_well=5.0), f.WeatherInputs(et0_mm=et0),
+                         replace(CFG, cover_factor=0.30))
+    assert a.need_l == pytest.approx(210, rel=0.05)
 
 
 def test_compute_advice_ro_blend_uses_blended_ec_for_lr():
