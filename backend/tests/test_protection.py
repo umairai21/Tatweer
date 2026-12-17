@@ -137,6 +137,7 @@ def test_demo_farm_protected_and_not_counted(env, monkeypatch):
     monkeypatch.setattr(seed, "uae_today", lambda: DAY0)
     demo = url(seed.seed())
     assert env.client.delete(demo).status_code == 403
+    assert env.client.put(demo + "/pump-cost", json={"aed_per_month": 1}).status_code == 403
     assert env.client.get("/api/admin/farms", headers=ADMIN).json() == []
     assert len(env.client.get("/api/admin/export.csv", headers=ADMIN).text.splitlines()) == 1
 

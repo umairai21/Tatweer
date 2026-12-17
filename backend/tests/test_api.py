@@ -235,6 +235,27 @@ def test_results_ro_hours_and_brine(env):
     assert r["brine_avoided_total_l"] == pytest.approx(0.4 * applied * 0.35 / 0.65, abs=1)
 
 
+def test_results_savings_in_dirhams(env):
+    token = make_farm(env)
+    cost, results = f"/api/farms/{token}/pump-cost", f"/api/farms/{token}/results"
+    env.client.post(f"/api/farms/{token}/logs", json={"actual_litres_per_palm": 300})
+    assert env.client.get(results).json()["aed_saved_total"] is None
+
+    # 365 AED a month is 12 AED a day. Using a quarter less water saves 3 AED.
+    assert env.client.put(cost, json={"aed_per_month": 365}).status_code == 200
+    r = env.client.get(results).json()
+    assert (r["pump_cost_aed_month"], r["aed_saved_week"], r["aed_saved_total"]) == (365, 3, 3)
+
+    # Using more than usual costs money, like it does in litres.
+    env.client.post(f"/api/farms/{token}/logs", json={"actual_litres_per_palm": 500})
+    assert env.client.get(results).json()["aed_saved_total"] == -3
+
+    for bad in ({"aed_per_month": 0}, {"aed_per_month": -5}, {"aed_per_month": 2_000_000}, {}):
+        assert env.client.put(cost, json=bad).status_code == 422
+    env.client.put(cost, json={"aed_per_month": None})
+    assert env.client.get(results).json()["aed_saved_total"] is None
+
+
 # ---- Admin ---------------------------------------------------------------------------------
 
 def test_admin_needs_password(env):

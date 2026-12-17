@@ -104,6 +104,7 @@ After a `git pull`, run the `pip install` and `npm install` commands again in ca
 | Port 8000 is already in use | Stop the other program that is using it (often an API you left running), then start again. |
 | "This farm link is not valid" on the demo farm | Run the `app.seed` command again. It creates or resets the demo farm. |
 | Team page is turned off | Check that `backend/.env` exists and `ADMIN_PASSWORD` is not empty, then restart the API. |
+| "Our server had a problem" after a `git pull` | The database may have changed. Reset it as described in the next row. |
 | Want to start with an empty database | Stop the API, delete `backend/liwa.db`, and run the `app.seed` command again. This deletes every farm on your computer. |
 
 ## Project layout
@@ -142,6 +143,7 @@ GitHub runs the same checks on every pull request, on SQLite and Postgres.
 | POST | `/api/farms` | Sign up a farm (consent required). Returns its private token. |
 | GET | `/api/farms/{token}` | Farm profile |
 | PATCH | `/api/farms/{token}` | Correct contact details and location |
+| PUT | `/api/farms/{token}/pump-cost` | Usual monthly pumping cost, for savings in dirhams |
 | DELETE | `/api/farms/{token}` | Withdraw consent: delete the farm and all its records |
 | GET | `/api/farms/{token}/export` | Copy of everything stored about the farm |
 | GET | `/api/farms/{token}/today` | Today's advice |

@@ -1,8 +1,9 @@
-import { CalendarCheck, Droplets, Factory, Timer, TrendingDown } from "lucide-react";
+import { CalendarCheck, Check, Coins, Droplets, Factory, Timer, TrendingDown } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
-import { Card, ErrorBox, Loading, Note, useLoad } from "../components/ui";
+import { BigButton, Card, ErrorBox, Field, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
 import { fmt } from "../i18n";
 
 export default function Results() {
@@ -26,6 +27,15 @@ export default function Results() {
 
       <Stat icon={<Droplets className="h-8 w-8 text-sky-600" />} label={t("results.saved_week")} value={fmt(r.litres_saved_week)} unit={L} big />
       <Stat icon={<Droplets className="h-8 w-8 text-sky-600" />} label={t("results.saved_total")} value={fmt(r.litres_saved_total)} unit={L} />
+      {r.aed_saved_week !== null && r.aed_saved_total !== null && (
+        <Stat
+          icon={<Coins className="h-8 w-8 text-amber-600" />}
+          label={t("results.money_week")}
+          value={fmt(r.aed_saved_week, 1)}
+          unit={t("results.dirhams")}
+          sub={t("results.money_total", { n: fmt(r.aed_saved_total, 1) })}
+        />
+      )}
       <Stat
         icon={<CalendarCheck className="h-8 w-8 text-green-700" />}
         label={t("results.days_logged")}
@@ -38,7 +48,43 @@ export default function Results() {
       {r.brine_avoided_total_l !== null && (
         <Stat icon={<Factory className="h-8 w-8 text-stone-600" />} label={t("results.brine_avoided")} value={fmt(r.brine_avoided_total_l)} unit={L} />
       )}
+      <PumpCost token={token} saved={r.pump_cost_aed_month} onSaved={reload} />
     </div>
+  );
+}
+
+function PumpCost({ token, saved, onSaved }: { token: string; saved: number | null; onSaved: () => void }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(saved === null ? "" : String(saved));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    const n = num(value);
+    if (value.trim() !== "" && (n === null || n <= 0)) return setError(t("errors.number"));
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setPumpCost(token, n);
+      onSaved();
+    } catch (e) {
+      setError(errorText(e, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="space-y-3">
+      <Field label={t("results.pump_cost")} hint={t("results.pump_cost_hint")} optional>
+        <NumInput value={value} onChange={(e) => setValue(e.target.value)} />
+      </Field>
+      {error && <Note kind="warn">{error}</Note>}
+      <BigButton variant="secondary" onClick={save} disabled={busy}>
+        <Check aria-hidden className="h-6 w-6" />
+        {t(busy ? "common.saving" : "common.save")}
+      </BigButton>
+    </Card>
   );
 }
 

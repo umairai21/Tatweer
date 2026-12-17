@@ -67,6 +67,9 @@ export interface Results {
   days_logged: number;
   litres_saved_week: number;
   litres_saved_total: number;
+  pump_cost_aed_month: number | null;
+  aed_saved_week: number | null;
+  aed_saved_total: number | null;
   ro_hours_total: number | null;
   brine_avoided_total_l: number | null;
   latest_ec_well: number | null;
@@ -119,6 +122,8 @@ export const api = {
   createFarm: (body: FarmCreate) => req<Farm>("/api/farms", json(body)),
   farm: (t: string) => req<Farm>(`/api/farms/${t}`),
   correctFarm: (t: string, body: FarmContact) => req<Farm>(`/api/farms/${t}`, { method: "PATCH", body: JSON.stringify(body) }),
+  setPumpCost: (t: string, aed: number | null) =>
+    req<unknown>(`/api/farms/${t}/pump-cost`, { method: "PUT", body: JSON.stringify({ aed_per_month: aed }) }),
   deleteFarm: (t: string) => send(`/api/farms/${t}`, { method: "DELETE" }),
   exportFarm: (t: string) => req<unknown>(`/api/farms/${t}/export`),
   today: (t: string) => req<Today>(`/api/farms/${t}/today`),

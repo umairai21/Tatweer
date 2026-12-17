@@ -14,6 +14,9 @@ const LOOKS = {
   danger: "bg-red-700 text-white hover:bg-red-800 disabled:bg-stone-400",
 };
 
+export const bigButtonCls = (variant: keyof typeof LOOKS, extra = "") =>
+  `flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-xl font-bold ${LOOKS[variant]} ${extra}`;
+
 export function BigButton({
   children,
   variant = "primary",
@@ -24,7 +27,7 @@ export function BigButton({
     <button
       type="button"
       {...rest}
-      className={`flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-xl font-bold ${LOOKS[variant]} ${className}`}
+      className={bigButtonCls(variant, className)}
     >
       {children}
     </button>

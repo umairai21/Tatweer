@@ -10,7 +10,7 @@ The app is designed around the UAE Personal Data Protection Law (Federal Decree-
 |---|---|---|
 | Contact name, phone (optional), farm name | Identify the farm and contact the farmer | Supabase (database), Render (API) |
 | Location, rounded to about 1 km | Weather for the farm | Same, and Open-Meteo (coordinates only) |
-| Farm details, water logs, salt readings | Daily advice and measured savings | Same |
+| Farm details, pumping cost (optional), water logs, salt readings | Daily advice and measured savings | Same |
 | Consent: wording version, time, both answers | Proof of consent | Same |
 
 Vercel serves the web pages and sees visitors' IP addresses. The API uses IP addresses in memory for rate limits and does not store them in the database. Hosting providers keep their own logs.
@@ -32,7 +32,7 @@ When the notice or the consent text changes, update `CONSENT_VERSION` in `backen
 
 ## Security
 
-- Farm links hold a random token. They are kept out of logs, referrers and search engines. Anyone who has the link can open the farm, so farmers should not share it.
+- Farm links hold a random token. They are kept out of logs, referrers and search engines. Anyone who has the link can open the farm, so farmers should not share it. The WhatsApp button on the Today screen sends only the advice. The one shown after sign-up sends the link, so the farmer can keep it.
 - Limits per address: 300 requests a minute, 20 sign-ups an hour, 5 wrong team passwords in 15 minutes. Requests over 16 KB are refused.
 - The limits are counted in memory. They reset on restart and do not stop a large distributed attack.
 - Online, the team page stays off unless `ADMIN_PASSWORD` has at least 12 characters.
