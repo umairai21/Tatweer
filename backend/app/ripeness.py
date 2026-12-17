@@ -26,9 +26,15 @@ MODEL = "claude-opus-5-5"
 # "gemini-flash-latest" always points to Google's current Flash model. Set GEMINI_MODEL
 # to pin one, e.g. if Google moves the free tier to another model.
 GEMINI_DEFAULT_MODEL = "gemini-flash-latest"
+# Tried once when the first model is busy (503) or its free quota is used up (429).
+GEMINI_BACKUP_MODEL = "gemini-flash-lite-latest"
+# Status codes that mean "try the backup model": busy, quota used up, server error.
+GEMINI_TRY_BACKUP = {429, 500, 503}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MAX_PHOTO_BYTES = 4 * 1024 * 1024
 TIMEOUT_S = 45.0
+# Two Gemini tries must fit in the web app's 70 s wait.
+GEMINI_TIMEOUT_S = 30.0
 
 PROMPT = """This photo was sent by a date farmer who wants to know how ripe the fruit is.
 Choose the stage that most of the visible date fruit is in:
@@ -98,7 +104,8 @@ GEMINI_SCHEMA = {
 
 
 def classify_with_gemini(data: bytes, media_type: str) -> RipenessResult:
-    model = os.getenv("GEMINI_MODEL") or GEMINI_DEFAULT_MODEL
+    models = [os.getenv("GEMINI_MODEL") or GEMINI_DEFAULT_MODEL,
+              os.getenv("GEMINI_BACKUP_MODEL") or GEMINI_BACKUP_MODEL]
     body = {
         "contents": [{"role": "user", "parts": [
             {"inlineData": {"mimeType": media_type, "data": base64.standard_b64encode(data).decode("ascii")}},
@@ -106,17 +113,20 @@ def classify_with_gemini(data: bytes, media_type: str) -> RipenessResult:
         ]}],
         "generationConfig": {"responseMimeType": "application/json", "responseSchema": GEMINI_SCHEMA},
     }
-    try:
-        r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT_S,
-                       headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
-    except httpx.HTTPError as e:
-        log.error("Gemini API not reachable: %s", type(e).__name__)
-        raise RipenessError("connection") from e
-    if r.status_code != 200:
-        # 429 = free quota used up; 400 = bad key; 404 = unknown model name.
+    for i, model in enumerate(models):
+        try:
+            r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=GEMINI_TIMEOUT_S,
+                           headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+        except httpx.HTTPError as e:
+            log.error("Gemini API not reachable: %s", type(e).__name__)
+            raise RipenessError("connection") from e
+        if r.status_code == 200:
+            break
+        # 429 = free quota used up; 503 = busy; 400 = bad key; 404 = unknown model name.
         # The key is in a header, so the logged URL and message don't contain it.
         log.error("Gemini API error %s for model %s: %s", r.status_code, model, r.text[:300])
-        raise RipenessError("api error")
+        if r.status_code not in GEMINI_TRY_BACKUP or i == len(models) - 1:
+            raise RipenessError("api error")
     try:
         candidate = r.json()["candidates"][0]
         if candidate.get("finishReason") != "STOP":

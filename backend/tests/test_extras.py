@@ -155,11 +155,12 @@ def gemini_reply(status=200, text='{"stage": "khalal", "confidence": "medium", "
 def gemini(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "g-test")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a-test")        # Gemini wins when both are set
-    state = SimpleNamespace(reply=gemini_reply(), sent=None)
+    state = SimpleNamespace(reply=gemini_reply(), replies=[], urls=[], sent=None)
 
     def fake_post(url, json, headers, timeout):
         state.sent = SimpleNamespace(url=url, json=json, headers=headers)
-        return state.reply
+        state.urls.append(url)
+        return state.replies.pop(0) if state.replies else state.reply
 
     monkeypatch.setattr(ripeness.httpx, "post", fake_post)
     return state
@@ -201,3 +202,18 @@ def test_photo_check_through_the_api_with_gemini(env, gemini):
     assert photo(env, make_farm(env)).json() == {"stage": "khalal", "confidence": "medium", "mixed": False}
     gemini.reply = gemini_reply(429)
     assert photo(env, make_farm(env)).status_code == 502
+
+
+@pytest.mark.parametrize("status", [503, 429])
+def test_gemini_busy_tries_the_backup_model_once(gemini, status):
+    gemini.replies = [gemini_reply(status)]
+    assert ripeness.classify_photo(JPEG, "image/jpeg").stage == "khalal"
+    assert [u.split("/models/")[1] for u in gemini.urls] == [
+        "gemini-flash-latest:generateContent", "gemini-flash-lite-latest:generateContent"]
+
+
+def test_gemini_bad_key_does_not_try_the_backup(gemini):
+    gemini.reply = gemini_reply(400)
+    with pytest.raises(ripeness.RipenessError):
+        ripeness.classify_photo(JPEG, "image/jpeg")
+    assert len(gemini.urls) == 1
