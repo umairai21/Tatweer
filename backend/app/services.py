@@ -22,6 +22,8 @@ from .advice.formulas import (
 from .models import DEMO_TOKEN, AdviceDaily, Farm, Log, Reading, WeatherDaily
 from .weather import DayWeather, fetch_daily, get_weather_for_advice
 
+DAYS_PER_MONTH = 365 / 12
+
 
 def save_daily(s: Session, model, farm_id: int, day: date, **values):
     """Create or update the single row a farm has per day.
@@ -156,6 +158,8 @@ class Results:
     baseline_litres_total: float
     ro_hours_total: Optional[float]
     brine_avoided_total_l: Optional[float]
+    aed_saved_week: Optional[float]
+    aed_saved_total: Optional[float]
     latest_ec_well: Optional[float]
     ec_warning: bool
 
@@ -187,6 +191,9 @@ def farm_results(s: Session, farm: Farm, today: date, cfg: AdviceConfig = DEFAUL
             ro_l += ro_day
             brine_avoided += (applied - ro_day) * ratio
 
+    # The usual pumping cost pays for the usual water, so each litre saved has a price.
+    aed_per_litre = farm.pump_cost_aed_month and farm.pump_cost_aed_month / (base * palms * DAYS_PER_MONTH)
+
     readings = s.exec(select(Reading).where(Reading.farm_id == farm.id, Reading.date <= today)).all()
     latest = max(readings, key=lambda r: r.date, default=None)
     return Results(
@@ -198,6 +205,8 @@ def farm_results(s: Session, farm: Farm, today: date, cfg: AdviceConfig = DEFAUL
         baseline_litres_total=base * palms * len(logs),
         ro_hours_total=(ro_l / farm.ro_output_lph) if farm.has_ro and farm.ro_output_lph else None,
         brine_avoided_total_l=brine_avoided if farm.has_ro else None,
+        aed_saved_week=saved_week * aed_per_litre if aed_per_litre else None,
+        aed_saved_total=saved_total * aed_per_litre if aed_per_litre else None,
         latest_ec_well=latest.ec_well if latest else None,
         ec_warning=ec_rising_warning([(r.date, r.ec_well) for r in readings], cfg),
     )

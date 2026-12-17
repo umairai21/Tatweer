@@ -37,4 +37,10 @@ export function fmt(n: number, maxFrac = 0): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: maxFrac }).format(n);
 }
 
+/** "2026-12-17" -> "17 Dec" */
+export function fmtDate(iso: string): string {
+  const locale = i18n.language === "ar" ? "ar-AE-u-nu-latn" : "en-GB";
+  return new Date(iso + "T00:00:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
 export default i18n;

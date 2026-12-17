@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Reading } from "../api";
 import { BigButton, Card, Choice, ErrorBox, Field, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
-import { fmt } from "../i18n";
+import { fmt, fmtDate } from "../i18n";
 
 // Single series: one validated hue (passes contrast vs white), text stays in text inks.
 const LINE = "#0369a1";
@@ -101,14 +101,8 @@ export default function Salinity() {
   );
 }
 
-function shortDate(iso: string, lang: string) {
-  const locale = lang === "ar" ? "ar-AE-u-nu-latn" : "en-GB";
-  return new Date(iso + "T00:00:00").toLocaleDateString(locale, { day: "numeric", month: "short" });
-}
-
 function EcChart({ readings, axisLabel }: { readings: Reading[]; axisLabel: string }) {
-  const { i18n } = useTranslation();
-  const rows = readings.map((r) => ({ label: shortDate(r.date, i18n.language), ec: r.ec_well }));
+  const rows = readings.map((r) => ({ label: fmtDate(r.date), ec: r.ec_well }));
   return (
     // Time reads left-to-right in both languages (see DECISIONS.md).
     <div dir="ltr" className="h-56 w-full" role="img" aria-label={axisLabel}>
@@ -150,7 +144,7 @@ function EcChart({ readings, axisLabel }: { readings: Reading[]; axisLabel: stri
 }
 
 function ReadingsTable({ readings }: { readings: Reading[] }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   return (
     <table className="mt-4 w-full text-start text-base">
       <thead>
@@ -163,7 +157,7 @@ function ReadingsTable({ readings }: { readings: Reading[] }) {
       <tbody>
         {[...readings].reverse().map((r) => (
           <tr key={r.date} className="border-b border-stone-100">
-            <td className="py-2 pe-3 whitespace-nowrap">{shortDate(r.date, i18n.language)}</td>
+            <td className="py-2 pe-3 whitespace-nowrap">{fmtDate(r.date)}</td>
             <td className="py-2 pe-3 font-semibold" dir="ltr">{fmt(r.ec_well, 2)}</td>
             <td className="py-2" dir="ltr">{r.ec_ro === null ? "–" : fmt(r.ec_ro, 2)}</td>
           </tr>

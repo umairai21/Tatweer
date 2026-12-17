@@ -3,8 +3,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { api, type Today as TodayData } from "../api";
+import { ListenButton, WhatsAppButton } from "../components/AdviceActions";
 import { BigButton, Card, Choice, ErrorBox, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
-import { fmt } from "../i18n";
+import { fmt, fmtDate } from "../i18n";
 
 export default function Today() {
   const { token = "" } = useParams();
@@ -17,6 +18,15 @@ export default function Today() {
   const d = data;
   const notes = d.notes.filter((n) => t(`notes.${n}`, { defaultValue: "" }));
   const warnNotes = new Set(["weather_last_good", "weather_monthly_average", "ro_ineffective", "ro_limited", "above_baseline"]);
+  const minutes = d.minutes_per_palm !== null && t("today.pump_minutes", { n: fmt(d.minutes_per_palm) });
+  const total = t("today.farm_total", { n: fmt(d.farm_total_litres) });
+  const mix =
+    d.ro_percent !== null &&
+    (d.ro_percent > 0
+      ? t("today.mix", { ro: fmt(d.ro_percent), well: fmt(d.well_percent ?? 0) })
+      : t("today.ro_not_needed"));
+  // Read aloud and shared. It must never contain the private farm link.
+  const advice = [`${fmt(d.litres_per_palm)} ${t("today.litres_per_palm")}`, minutes, total, mix].filter(Boolean);
 
   return (
     <div className="space-y-4">
@@ -28,27 +38,33 @@ export default function Today() {
         </p>
         <p className="mt-1 text-xl font-semibold">{t("today.litres_per_palm")}</p>
 
-        {d.minutes_per_palm !== null && (
+        {minutes && (
           <p className="mt-4 flex items-center justify-center gap-2 text-xl">
             <Timer aria-hidden className="h-6 w-6 text-stone-600" />
-            {t("today.pump_minutes", { n: fmt(d.minutes_per_palm) })}
+            {minutes}
           </p>
         )}
-        <p className="mt-2 text-lg text-stone-700">{t("today.farm_total", { n: fmt(d.farm_total_litres) })}</p>
+        <p className="mt-2 text-lg text-stone-700">{total}</p>
       </Card>
 
-      {d.ro_percent !== null && (
+      {mix && (
         <Card>
           <p className="flex items-center gap-3 text-xl font-semibold">
             <FlaskConical aria-hidden className="h-7 w-7 shrink-0 text-sky-700" />
-            {d.ro_percent > 0
-              ? t("today.mix", { ro: fmt(d.ro_percent), well: fmt(d.well_percent ?? 0) })
-              : t("today.ro_not_needed")}
+            {mix}
           </p>
         </Card>
       )}
 
       <DoneBox token={token} today={d} onLogged={(l) => setData({ ...d, logged_litres_per_palm: l })} />
+
+      <div className="grid grid-cols-2 gap-3">
+        <ListenButton text={advice.join(". ")} />
+        <WhatsAppButton
+          label="WhatsApp"
+          text={[`${t("today.title")} (${fmtDate(d.date)})`, ...advice, t("today.guidance")].join("\n")}
+        />
+      </div>
 
       {d.reasons.length > 0 && (
         <p className="flex items-center gap-2 px-1 text-lg">

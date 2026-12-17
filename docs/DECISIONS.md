@@ -38,3 +38,6 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 34. **A comma before three digits separates thousands** (`1,000` = 1000). Any other comma is a decimal (`4,5` = 4.5). The form shows how it read the number.
 35. **Rate limits are kept in memory.** One free server doesn't need a shared store.
 36. **Privacy choices** are in [PRIVACY.md](PRIVACY.md).
+37. **Savings in dirhams use the farmer's own pumping cost.** We have no sourced price for pumped groundwater, so we show no money until the farmer gives a cost.
+38. **Listen uses the phone's own voice.** It needs no service or key. If the phone has no voice for the language, the app says so.
+39. **WhatsApp opens with the message ready** and the farmer sends it. Automatic messages would need a business account and the farmer's consent.

@@ -10,7 +10,7 @@ from . import settings
 from .models import DEMO_TOKEN, AdviceDaily, Consent, Farm, Log, Reading, WeatherDaily
 
 # Change this whenever the privacy notice or the consent wording changes.
-CONSENT_VERSION = "2026-12-16"
+CONSENT_VERSION = "2026-12-17"
 
 # Every table that holds rows for one farm. Add new farm tables here.
 FARM_TABLES = {

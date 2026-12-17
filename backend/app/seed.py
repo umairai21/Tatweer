@@ -56,6 +56,7 @@ def seed(if_missing: bool = False) -> str:
             has_ro=True,
             ro_output_lph=2000.0,
             baseline_litres_per_palm=400.0,
+            pump_cost_aed_month=900.0,
             consent_at=datetime.now(timezone.utc),
             start_date=start,
         )

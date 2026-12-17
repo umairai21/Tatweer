@@ -33,6 +33,7 @@ class Farm(SQLModel, table=True):
     has_ro: bool = False
     ro_output_lph: Optional[float] = None     # RO product litres per hour, for RO hours
     baseline_litres_per_palm: float
+    pump_cost_aed_month: Optional[float] = None  # the farmer's own usual cost, for savings in dirhams
     kc_override: Optional[float] = None
     language: str = "en"
     consent_at: datetime

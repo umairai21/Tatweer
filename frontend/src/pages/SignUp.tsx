@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type IrrigationType } from "../api";
+import { WhatsAppButton } from "../components/AdviceActions";
 import FarmDetails, { detailErrors, emptyDetails, toContact } from "../components/FarmDetails";
 import { BigButton, Card, Choice, Field, Note, NumInput, Tick, errorText, num } from "../components/ui";
 import { fmt } from "../i18n";
@@ -111,6 +112,7 @@ export default function SignUp() {
           {copied ? <Check aria-hidden className="h-6 w-6" /> : <Copy aria-hidden className="h-6 w-6" />}
           {copied ? t("signup.copied") : t("signup.copy")}
         </BigButton>
+        <WhatsAppButton text={`${details.farm_name.trim()}\n${link}`} label={t("signup.whatsapp")} />
         <BigButton onClick={() => nav(`/f/${token}`)}>
           <Droplets aria-hidden className="h-6 w-6" />
           {t("signup.go_today")}

@@ -56,6 +56,10 @@ class FarmCreate(FarmContact):
         return self
 
 
+class PumpCost(BaseModel):
+    aed_per_month: Optional[float] = Field(gt=0, le=1_000_000)  # null removes it
+
+
 class FarmOut(BaseModel):
     token: str
     farm_name: str
@@ -135,6 +139,9 @@ class ResultsOut(BaseModel):
     days_logged: int
     litres_saved_week: float
     litres_saved_total: float
+    pump_cost_aed_month: Optional[float]
+    aed_saved_week: Optional[float]      # null until the farmer gives a pumping cost
+    aed_saved_total: Optional[float]
     ro_hours_total: Optional[float]
     brine_avoided_total_l: Optional[float]
     latest_ec_well: Optional[float]

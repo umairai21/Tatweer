@@ -48,6 +48,8 @@ Weather fallback, in order: live ET0, then the farm's last successful ET0, then 
 `saving = baseline - actual` per palm, counted only on days the farmer pressed **Done**. Farm total = sum × palms.
 A day where the farmer used more than baseline counts as a negative saving.
 
+In dirhams: `saved litres × monthly pumping cost / (baseline × palms × 365/12)`. The farmer gives the cost; without it we show no money. This is an estimate: it assumes pumping cost falls in step with the water pumped, so fixed charges make the real saving smaller.
+
 ## Constants and their status
 
 `VERIFY`: check against FAO-56, FAO-29 or ICBA. `PLACEHOLDER`: no source yet, so the team **must** replace it.

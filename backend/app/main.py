@@ -23,7 +23,7 @@ from .db import engine, get_session, init_db
 from .models import DEMO_TOKEN, Consent, Farm, Log, Reading
 from .schemas import (
     MAX_LITRES_PER_PALM, AdminFarmRow, FarmContact, FarmCreate, FarmOut, LogIn, LogOut,
-    ReadingIn, ReadingOut, ReadingsOut, ResultsOut, TodayOut,
+    PumpCost, ReadingIn, ReadingOut, ReadingsOut, ResultsOut, TodayOut,
 )
 from .security import ProtectionMiddleware, client_ip, limiter, log
 from .weather import fetch_daily_shared, uae_today
@@ -47,7 +47,7 @@ app.add_middleware(ProtectionMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.FRONTEND_ORIGINS,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "X-Admin-Password"],
 )
 
@@ -148,6 +148,14 @@ def correct_farm(body: FarmContact, farm: Farm = Depends(get_own_farm), s: Sessi
     return FarmOut.model_validate(farm, from_attributes=True)
 
 
+@app.put("/api/farms/{token}/pump-cost", response_model=PumpCost)
+def set_pump_cost(body: PumpCost, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
+    farm.pump_cost_aed_month = body.aed_per_month
+    s.add(farm)
+    s.commit()
+    return body
+
+
 @app.delete("/api/farms/{token}", status_code=204)
 def delete_farm(farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
     """Withdraw consent: removes the farm and everything stored about it."""
@@ -246,6 +254,9 @@ def results(farm: Farm = Depends(get_farm), s: Session = Depends(get_session),
         days_logged=r.days_logged,
         litres_saved_week=round(r.litres_saved_week),
         litres_saved_total=round(r.litres_saved_total),
+        pump_cost_aed_month=farm.pump_cost_aed_month,
+        aed_saved_week=_r(r.aed_saved_week),
+        aed_saved_total=_r(r.aed_saved_total),
         ro_hours_total=_r(r.ro_hours_total),
         brine_avoided_total_l=None if r.brine_avoided_total_l is None
         else round(r.brine_avoided_total_l),
