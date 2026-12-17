@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ApiError, api, type AdminFarmRow } from "../api";
-import { BigButton, Card, Field, Note, Tick, errorText, inputCls, saveFile } from "../components/ui";
+import { BigButton, Card, Field, Note, PageTitle, Tick, errorText, inputCls, saveFile } from "../components/ui";
 import TeamPickups from "../components/TeamPickups";
 import { fmt } from "../i18n";
 
@@ -50,13 +50,10 @@ export default function Team() {
 
   return (
     <div className="space-y-4">
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-green-900">
-        <Users aria-hidden className="h-8 w-8" />
-        {t("team.title")}
-      </h1>
+      <PageTitle icon={<Users aria-hidden className="h-8 w-8" />}>{t("team.title")}</PageTitle>
 
       {rows === null && (
-        <Card>
+        <Card className="mx-auto max-w-xl">
           <form onSubmit={open} className="space-y-3">
             <Field label={t("team.password")}>
               <input type="password" className={inputCls} value={pw} onChange={(e) => setPw(e.target.value)} />
@@ -73,7 +70,7 @@ export default function Team() {
 
       {rows !== null && (
         <>
-          <Card className="space-y-3">
+          <Card className="max-w-2xl space-y-3">
             <Tick checked={anonymize} onChange={setAnonymize}>{t("team.anonymize")}</Tick>
             <BigButton onClick={exportCsv}>
               <Download aria-hidden className="h-6 w-6" />
@@ -90,7 +87,7 @@ export default function Team() {
           {rows.length === 0 ? (
             <p className="text-stone-600">{t("team.no_farms")}</p>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+            <div className="overflow-x-auto rounded-3xl border border-stone-200 bg-white shadow-sm">
               <table className="w-full text-base">
                 <thead className="bg-stone-100 text-stone-700">
                   <tr>

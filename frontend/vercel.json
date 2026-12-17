@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/weather",
+      "destination": "https://api.open-meteo.com/v1/forecast"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

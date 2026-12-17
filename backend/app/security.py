@@ -23,7 +23,7 @@ logging.getLogger("uvicorn.access").disabled = True
 
 MAX_BODY_BYTES = 16 * 1024
 # Date photos: the phone shrinks them to well under this (see ripeness.MAX_PHOTO_BYTES).
-MAX_PHOTO_BODY_BYTES = 5 * 1024 * 1024
+MAX_PHOTO_BODY_BYTES = 2 * 1024 * 1024 + MAX_BODY_BYTES
 _PHOTO_PATH = re.compile(r"^/api/farms/[^/]+/ripeness$")
 BODY_TIMEOUT_S = 20
 MAX_TRACKED_KEYS = 10_000

@@ -1,9 +1,10 @@
-import { CalendarCheck, Check, Coins, Droplets, Factory, Timer, TrendingDown } from "lucide-react";
+import { CalendarCheck, Check, Coins, Timer } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
-import { BigButton, Card, ErrorBox, Field, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
+import { SaltIcon, TankIcon, WaterIcon } from "../components/icons";
+import { BigButton, Card, ErrorBox, Field, Loading, Note, NumInput, PageTitle, errorText, num, useLoad } from "../components/ui";
 import { fmt } from "../i18n";
 
 export default function Results() {
@@ -18,36 +19,40 @@ export default function Results() {
 
   return (
     <div className="space-y-4">
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-green-900">
-        <TrendingDown aria-hidden className="h-8 w-8" />
-        {t("results.title")}
-      </h1>
+      <PageTitle icon={<TankIcon className="h-8 w-8" />}>{t("results.title")}</PageTitle>
 
       {r.days_logged === 0 && <Note>{t("results.no_logs")}</Note>}
 
-      <Stat icon={<Droplets className="h-8 w-8 text-sky-600" />} label={t("results.saved_week")} value={fmt(r.litres_saved_week)} unit={L} big />
-      <Stat icon={<Droplets className="h-8 w-8 text-sky-600" />} label={t("results.saved_total")} value={fmt(r.litres_saved_total)} unit={L} />
-      {r.aed_saved_week !== null && r.aed_saved_total !== null && (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Stat icon={<WaterIcon className="h-9 w-9" />} label={t("results.saved_week")} value={fmt(r.litres_saved_week)} unit={L} big />
+        <Stat icon={<TankIcon className="h-9 w-9 text-sky-700" />} label={t("results.saved_total")} value={fmt(r.litres_saved_total)} unit={L} />
+        {r.aed_saved_week !== null && r.aed_saved_total !== null && (
+          <Stat
+            icon={<Coins className="h-8 w-8 text-amber-600" />}
+            label={t("results.money_week")}
+            value={fmt(r.aed_saved_week, 1)}
+            unit={t("results.dirhams")}
+            sub={t("results.money_total", { n: fmt(r.aed_saved_total, 1) })}
+          />
+        )}
         <Stat
-          icon={<Coins className="h-8 w-8 text-amber-600" />}
-          label={t("results.money_week")}
-          value={fmt(r.aed_saved_week, 1)}
-          unit={t("results.dirhams")}
-          sub={t("results.money_total", { n: fmt(r.aed_saved_total, 1) })}
+          icon={<CalendarCheck className="h-8 w-8 text-green-700" />}
+          label={t("results.days_logged")}
+          value={fmt(r.days_logged)}
+          sub={t("results.of_days", { n: fmt(r.days_active) })}
         />
-      )}
-      <Stat
-        icon={<CalendarCheck className="h-8 w-8 text-green-700" />}
-        label={t("results.days_logged")}
-        value={fmt(r.days_logged)}
-        sub={t("results.of_days", { n: fmt(r.days_active) })}
-      />
-      {r.ro_hours_total !== null && (
-        <Stat icon={<Timer className="h-8 w-8 text-stone-600" />} label={t("results.ro_hours")} value={fmt(r.ro_hours_total, 1)} />
-      )}
-      {r.brine_avoided_total_l !== null && (
-        <Stat icon={<Factory className="h-8 w-8 text-stone-600" />} label={t("results.brine_avoided")} value={fmt(r.brine_avoided_total_l)} unit={L} />
-      )}
+        {r.ro_hours_total !== null && (
+          <Stat icon={<Timer className="h-8 w-8 text-stone-600" />} label={t("results.ro_hours")} value={fmt(r.ro_hours_total, 1)} />
+        )}
+        {r.brine_avoided_total_l !== null && (
+          <Stat
+            icon={<SaltIcon className="h-9 w-9 text-stone-600" />}
+            label={t("results.brine_avoided")}
+            value={fmt(r.brine_avoided_total_l)}
+            unit={L}
+          />
+        )}
+      </div>
       <PumpCost token={token} saved={r.pump_cost_aed_month} onSaved={reload} />
     </div>
   );
@@ -75,7 +80,7 @@ function PumpCost({ token, saved, onSaved }: { token: string; saved: number | nu
   }
 
   return (
-    <Card className="space-y-3">
+    <Card className="max-w-2xl space-y-3">
       <Field label={t("results.pump_cost")} hint={t("results.pump_cost_hint")} optional>
         <NumInput value={value} onChange={(e) => setValue(e.target.value)} />
       </Field>
@@ -88,18 +93,38 @@ function PumpCost({ token, saved, onSaved }: { token: string; saved: number | nu
   );
 }
 
-function Stat({ icon, label, value, unit, sub, big }: { icon: React.ReactNode; label: string; value: string; unit?: string; sub?: string; big?: boolean }) {
+function Stat({
+  icon,
+  label,
+  value,
+  unit,
+  sub,
+  big,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  unit?: string;
+  sub?: string;
+  big?: boolean;
+}) {
   return (
-    <Card className="flex items-center gap-4">
-      <span aria-hidden className="shrink-0">{icon}</span>
-      <div>
-        <p className="text-base text-stone-600">{label}</p>
-        <p className="text-stone-900">
-          <span className={`font-extrabold ${big ? "text-4xl" : "text-3xl"}`}>{value}</span>
-          {unit && <span className="ms-2 text-xl font-semibold">{unit}</span>}
+    <section
+      className={`flex items-center gap-4 rounded-3xl p-5 shadow-sm sm:p-6 ${
+        big ? "bg-green-800 text-white sm:col-span-2 lg:col-span-1" : "border border-stone-200 bg-white"
+      }`}
+    >
+      <span aria-hidden className={`shrink-0 ${big ? "text-green-200" : ""}`}>
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className={`text-base ${big ? "text-green-100" : "text-stone-600"}`}>{label}</p>
+        <p>
+          <span className={`font-semibold tracking-tight ${big ? "text-5xl" : "text-3xl"}`}>{value}</span>
+          {unit && <span className="ms-2 text-lg font-medium">{unit}</span>}
         </p>
         {sub && <p className="text-base text-stone-600">{sub}</p>}
       </div>
-    </Card>
+    </section>
   );
 }

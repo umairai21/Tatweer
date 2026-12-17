@@ -9,11 +9,12 @@ Run locally:  uvicorn app.main:app --reload   (docs at /docs)
 from __future__ import annotations
 
 import secrets
+import threading
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
+from typing import Annotated, Optional
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Path, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session, col, func, select
 
@@ -31,6 +32,10 @@ from .weather import fetch_daily_shared, uae_today
 
 SIGNUPS_PER_HOUR = 20
 ADMIN_FAILURES, ADMIN_WINDOW_S = 5, 15 * 60
+PHOTOS_PER_MINUTE = 30
+# Held while checking a limit and saving the row it counts, so requests sent at the
+# same moment can't all pass the check. Enough for the single process we run.
+count_lock = threading.Lock()
 
 
 @asynccontextmanager
@@ -274,6 +279,12 @@ def results(farm: Farm = Depends(get_farm), s: Session = Depends(get_session),
 
 OPEN_PICKUP = ("requested", "scheduled")
 PICKUP_MAX_DAYS_AHEAD = 60
+PickupId = Annotated[int, Path(ge=1, le=2**31 - 1)]
+
+
+def check_pickup_day(day: date, today: date) -> None:
+    if not today <= day <= today + timedelta(days=PICKUP_MAX_DAYS_AHEAD):
+        raise HTTPException(422, f"date must be within the next {PICKUP_MAX_DAYS_AHEAD} days")
 
 
 def _pickup_out(p: Pickup) -> PickupOut:
@@ -289,19 +300,19 @@ def list_pickups(farm: Farm = Depends(get_farm), s: Session = Depends(get_sessio
 @app.post("/api/farms/{token}/pickups", response_model=PickupOut, status_code=201)
 def book_pickup(body: PickupIn, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session),
                 today: date = Depends(get_today)):
-    if not today <= body.preferred_date <= today + timedelta(days=PICKUP_MAX_DAYS_AHEAD):
-        raise HTTPException(422, f"date must be within the next {PICKUP_MAX_DAYS_AHEAD} days")
-    if s.exec(select(Pickup).where(Pickup.farm_id == farm.id, col(Pickup.status).in_(OPEN_PICKUP))).first():
-        raise HTTPException(409, "this farm already has an open pickup")
-    row = Pickup(farm_id=farm.id, **body.model_dump())
-    s.add(row)
-    s.commit()
+    check_pickup_day(body.preferred_date, today)
+    with count_lock:
+        if s.exec(select(Pickup).where(Pickup.farm_id == farm.id, col(Pickup.status).in_(OPEN_PICKUP))).first():
+            raise HTTPException(409, "this farm already has an open pickup")
+        row = Pickup(farm_id=farm.id, **body.model_dump())
+        s.add(row)
+        s.commit()
     s.refresh(row)
     return _pickup_out(row)
 
 
 @app.post("/api/farms/{token}/pickups/{pickup_id}/cancel", response_model=PickupOut)
-def cancel_pickup(pickup_id: int, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
+def cancel_pickup(pickup_id: PickupId, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
     row = s.get(Pickup, pickup_id)
     if not row or row.farm_id != farm.id:
         raise HTTPException(404, "pickup not found")
@@ -322,11 +333,12 @@ def ripeness_status():
 
 
 @app.post("/api/farms/{token}/ripeness", response_model=RipenessOut)
-def check_ripeness(photo: UploadFile = File(), farm: Farm = Depends(get_farm),
+def check_ripeness(request: Request, photo: UploadFile = File(), farm: Farm = Depends(get_farm),
                    s: Session = Depends(get_session), today: date = Depends(get_today),
                    classify=Depends(get_classifier)):
     if not ripeness.enabled():
         raise HTTPException(503, "photo check is not set up")
+    limit(("photo", client_ip(request.scope)), PHOTOS_PER_MINUTE, 60)
     data = photo.file.read(ripeness.MAX_PHOTO_BYTES + 1)
     if len(data) > ripeness.MAX_PHOTO_BYTES:
         raise HTTPException(413, "photo is too large")
@@ -335,13 +347,14 @@ def check_ripeness(photo: UploadFile = File(), farm: Farm = Depends(get_farm),
         raise HTTPException(415, "photo must be JPEG, PNG or WebP")
 
     count = select(func.count()).select_from(RipenessCheck).where(RipenessCheck.date == today)
-    if (s.exec(count.where(RipenessCheck.farm_id == farm.id)).one() >= settings.RIPENESS_DAILY_PER_FARM
-            or s.exec(count).one() >= settings.RIPENESS_DAILY_TOTAL):
-        raise HTTPException(429, "daily photo limit reached")
-    # Saved before the call, so parallel and failed attempts also use up the limit.
-    row = RipenessCheck(farm_id=farm.id, date=today, stage="failed")
-    s.add(row)
-    s.commit()
+    with count_lock:
+        if (s.exec(count.where(RipenessCheck.farm_id == farm.id)).one() >= settings.RIPENESS_DAILY_PER_FARM
+                or s.exec(count).one() >= settings.RIPENESS_DAILY_TOTAL):
+            raise HTTPException(429, "daily photo limit reached")
+        # Saved before the call, so failed attempts also use up the limit.
+        row = RipenessCheck(farm_id=farm.id, date=today, stage="failed")
+        s.add(row)
+        s.commit()
     try:
         result = classify(data, media_type)
     except ripeness.RipenessError:
@@ -392,15 +405,17 @@ def admin_pickups(s: Session = Depends(get_session)):
 
 @app.patch("/api/admin/pickups/{pickup_id}", response_model=AdminPickupOut,
            dependencies=[Depends(require_admin)])
-def admin_update_pickup(pickup_id: int, body: AdminPickupUpdate, s: Session = Depends(get_session)):
+def admin_update_pickup(pickup_id: PickupId, body: AdminPickupUpdate, s: Session = Depends(get_session),
+                        today: date = Depends(get_today)):
     row = s.get(Pickup, pickup_id)
     if not row:
         raise HTTPException(404, "pickup not found")
     if row.status not in OPEN_PICKUP:
         raise HTTPException(409, "this pickup is already closed")
-    row.status = body.status
     if body.status == "scheduled":
+        check_pickup_day(body.scheduled_date, today)
         row.scheduled_date = body.scheduled_date
+    row.status = body.status
     s.add(row)
     s.commit()
     s.refresh(row)

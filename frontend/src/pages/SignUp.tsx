@@ -1,16 +1,18 @@
-import { Check, Copy, Droplets, Loader2 } from "lucide-react";
+import { Check, Copy, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type IrrigationType } from "../api";
 import { WhatsAppButton } from "../components/AdviceActions";
 import FarmDetails, { detailErrors, emptyDetails, toContact } from "../components/FarmDetails";
-import { BigButton, Card, Choice, Field, Note, NumInput, Tick, errorText, num } from "../components/ui";
+import { BubblerIcon, DripIcon, FloodIcon, WaterIcon } from "../components/icons";
+import { BigButton, Card, Choice, Field, Note, NumInput, PageTitle, Tick, errorText, num } from "../components/ui";
 import { fmt } from "../i18n";
 
 // Litres per palm per day. Outside this range we ask the farmer to check the number.
 const USUAL_RANGE = [20, 1000];
 const MAX_LITRES = 5000; // same limit as the API
+const IRRIGATION = { drip: DripIcon, bubbler: BubblerIcon, flood: FloodIcon };
 
 export default function SignUp() {
   const { t, i18n } = useTranslation();
@@ -42,11 +44,7 @@ export default function SignUp() {
   const errors: Record<string, string | undefined> = {
     ...detailErrors(details),
     palms: palms === null || !Number.isInteger(palms) || palms < 1 || palms > 100_000 ? "errors.palms" : undefined,
-    flow: optionalBad(f.flow, flow, 1000)
-      ? "errors.number"
-      : unit === "minutes" && !flow
-        ? "signup.minutes_need_flow"
-        : undefined,
+    flow: optionalBad(f.flow, flow, 1000) ? "errors.number" : unit === "minutes" && !flow ? "signup.minutes_need_flow" : undefined,
     spacing: spacing === null || spacing < 1 || spacing > 30 ? "errors.spacing" : undefined,
     ro_output: hasRo === "yes" && optionalBad(f.ro_output, roOutput, 1_000_000) ? "errors.number" : undefined,
     baseline:
@@ -98,23 +96,19 @@ export default function SignUp() {
   if (token) {
     const link = `${window.location.origin}/f/${token}`;
     return (
-      <Card className="space-y-4">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-green-900">
-          <Check aria-hidden className="h-8 w-8" />
-          {t("signup.done_title")}
-        </h1>
+      <Card className="mx-auto max-w-2xl space-y-4">
+        <PageTitle icon={<Check aria-hidden className="h-8 w-8" />}>{t("signup.done_title")}</PageTitle>
         <p className="text-lg">{t("signup.save_link")}</p>
-        <p dir="ltr" className="break-all rounded-xl bg-stone-100 p-3 font-mono text-base">{link}</p>
-        <BigButton
-          variant="secondary"
-          onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}
-        >
+        <p dir="ltr" className="break-all rounded-2xl bg-stone-100 p-4 font-mono text-base">
+          {link}
+        </p>
+        <BigButton variant="secondary" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}>
           {copied ? <Check aria-hidden className="h-6 w-6" /> : <Copy aria-hidden className="h-6 w-6" />}
           {copied ? t("signup.copied") : t("signup.copy")}
         </BigButton>
         <WhatsAppButton text={`${details.farm_name.trim()}\n${link}`} label={t("signup.whatsapp")} />
         <BigButton onClick={() => nav(`/f/${token}`)}>
-          <Droplets aria-hidden className="h-6 w-6" />
+          <WaterIcon />
           {t("signup.go_today")}
         </BigButton>
       </Card>
@@ -123,85 +117,104 @@ export default function SignUp() {
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <h1 className="text-2xl font-bold text-green-900">{t("signup.title")}</h1>
+      <PageTitle>{t("signup.title")}</PageTitle>
 
-      <FarmDetails value={details} onChange={setDetails} errors={shown} />
-
-      <Card className="space-y-4">
-        <Field label={t("signup.palms")} error={shown.palms}>
-          <NumInput inputMode="numeric" value={f.palms} onChange={set("palms")} />
-        </Field>
-        <div>
-          <p className="mb-1 font-semibold">{t("signup.irrigation_type")}</p>
-          <Choice
-            value={irrigation}
-            onChange={setIrrigation}
-            options={(["drip", "bubbler", "flood"] as const).map((v) => ({ value: v, label: t(`signup.irrigation.${v}`) }))}
-          />
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <div className="space-y-5">
+          <FarmDetails value={details} onChange={setDetails} errors={shown} />
         </div>
-        <Field label={t("signup.flow")} hint={t("signup.flow_hint")} error={shown.flow} optional>
-          <NumInput value={f.flow} onChange={set("flow")} />
-        </Field>
-        <Field label={t("signup.spacing")} error={shown.spacing}>
-          <NumInput value={f.spacing} onChange={set("spacing")} />
-        </Field>
-        <div>
-          <p className="mb-1 font-semibold">{t("signup.has_ro")}</p>
-          <Choice
-            value={hasRo}
-            onChange={setHasRo}
-            options={[
-              { value: "yes", label: t("common.yes") },
-              { value: "no", label: t("common.no") },
-            ]}
-          />
+
+        <div className="space-y-5">
+          <Card className="space-y-4">
+            <Field label={t("signup.palms")} error={shown.palms}>
+              <NumInput inputMode="numeric" value={f.palms} onChange={set("palms")} />
+            </Field>
+            <div>
+              <p className="mb-1 font-semibold">{t("signup.irrigation_type")}</p>
+              <Choice
+                value={irrigation}
+                onChange={setIrrigation}
+                options={(["drip", "bubbler", "flood"] as const).map((v) => {
+                  const Icon = IRRIGATION[v];
+                  return { value: v, label: t(`signup.irrigation.${v}`), icon: <Icon className="h-8 w-8" /> };
+                })}
+              />
+            </div>
+            <Field label={t("signup.flow")} hint={t("signup.flow_hint")} error={shown.flow} optional>
+              <NumInput value={f.flow} onChange={set("flow")} />
+            </Field>
+            <Field label={t("signup.spacing")} error={shown.spacing}>
+              <NumInput value={f.spacing} onChange={set("spacing")} />
+            </Field>
+            <div>
+              <p className="mb-1 font-semibold">{t("signup.has_ro")}</p>
+              <Choice
+                value={hasRo}
+                onChange={setHasRo}
+                options={[
+                  { value: "yes", label: t("common.yes") },
+                  { value: "no", label: t("common.no") },
+                ]}
+              />
+            </div>
+            {hasRo === "yes" && (
+              <Field label={t("signup.ro_output")} hint={t("signup.ro_output_hint")} error={shown.ro_output} optional>
+                <NumInput value={f.ro_output} onChange={set("ro_output")} />
+              </Field>
+            )}
+          </Card>
+
+          <Card className="space-y-3">
+            <Choice
+              value={unit}
+              onChange={setUnit}
+              options={[
+                { value: "litres", label: t("signup.unit_litres") },
+                { value: "minutes", label: t("signup.unit_minutes") },
+              ]}
+            />
+            <Field label={t("signup.baseline")} hint={t("signup.baseline_hint")} error={shown.baseline}>
+              <NumInput
+                value={f.baseline}
+                onChange={(e) => {
+                  setUnusualOk(false);
+                  set("baseline")(e);
+                }}
+              />
+            </Field>
+            {unusual && (
+              <Tick checked={unusualOk} onChange={setUnusualOk}>
+                {t("signup.unusual_confirm", { n: fmt(usual, 1) })}
+              </Tick>
+            )}
+          </Card>
+
+          <Card className="space-y-4">
+            <Tick checked={consent} onChange={setConsent}>
+              {t("signup.consent")}
+            </Tick>
+            <Tick checked={consentTransfer} onChange={setConsentTransfer}>
+              {t("signup.consent_transfer")}
+            </Tick>
+            <p>
+              <Link to="/privacy" target="_blank" className="font-semibold text-green-800 underline">
+                {t("signup.read_privacy")}
+              </Link>
+            </p>
+            {shown.consent && (
+              <div data-invalid>
+                <Note kind="warn">{t(shown.consent)}</Note>
+              </div>
+            )}
+          </Card>
+
+          {error && <Note kind="warn">{error}</Note>}
+          <BigButton type="submit" disabled={busy}>
+            {busy ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <Check aria-hidden className="h-6 w-6" />}
+            {busy ? t("common.saving") : t("signup.submit")}
+          </BigButton>
         </div>
-        {hasRo === "yes" && (
-          <Field label={t("signup.ro_output")} hint={t("signup.ro_output_hint")} error={shown.ro_output} optional>
-            <NumInput value={f.ro_output} onChange={set("ro_output")} />
-          </Field>
-        )}
-      </Card>
-
-      <Card className="space-y-3">
-        <Choice
-          value={unit}
-          onChange={setUnit}
-          options={[
-            { value: "litres", label: t("signup.unit_litres") },
-            { value: "minutes", label: t("signup.unit_minutes") },
-          ]}
-        />
-        <Field label={t("signup.baseline")} hint={t("signup.baseline_hint")} error={shown.baseline}>
-          <NumInput
-            value={f.baseline}
-            onChange={(e) => {
-              setUnusualOk(false);
-              set("baseline")(e);
-            }}
-          />
-        </Field>
-        {unusual && (
-          <Tick checked={unusualOk} onChange={setUnusualOk}>{t("signup.unusual_confirm", { n: fmt(usual, 1) })}</Tick>
-        )}
-      </Card>
-
-      <Card className="space-y-4">
-        <Tick checked={consent} onChange={setConsent}>{t("signup.consent")}</Tick>
-        <Tick checked={consentTransfer} onChange={setConsentTransfer}>{t("signup.consent_transfer")}</Tick>
-        <p>
-          <Link to="/privacy" target="_blank" className="font-semibold text-green-800 underline">
-            {t("signup.read_privacy")}
-          </Link>
-        </p>
-        {shown.consent && <div data-invalid><Note kind="warn">{t(shown.consent)}</Note></div>}
-      </Card>
-
-      {error && <Note kind="warn">{error}</Note>}
-      <BigButton type="submit" disabled={busy}>
-        {busy ? <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> : <Check aria-hidden className="h-6 w-6" />}
-        {busy ? t("common.saving") : t("signup.submit")}
-      </BigButton>
+      </div>
     </form>
   );
 }

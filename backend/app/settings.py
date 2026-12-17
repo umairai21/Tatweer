@@ -35,7 +35,9 @@ if not DATABASE_URL.startswith("sqlite") and len(ADMIN_PASSWORD) < 12:
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "300"))
 # Header holding the real visitor address. Set only behind a proxy that overwrites it.
 CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "")
-# Farm data is deleted after this many days without a water log or salt reading.
+# Second address for the weather service, tried when the first one refuses (see weather.py).
+WEATHER_BACKUP_URL = os.getenv("WEATHER_BACKUP_URL", "")
+# Farm data is deleted after this many days in which the farm records nothing.
 RETENTION_DAYS = int(os.getenv("RETENTION_DAYS", "365"))
 # Comma-separated list of allowed browser origins.
 FRONTEND_ORIGINS = [

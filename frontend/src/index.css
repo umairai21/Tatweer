@@ -1,17 +1,77 @@
 @import "tailwindcss";
 
+/* Liwa palette: palm greens, dune sand, irrigation water and ripe dates.
+   Tailwind's own colour names are kept, so every screen shares one set. */
 @theme {
-  --font-sans: system-ui, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+  --font-sans: "Readex Pro Variable", "Segoe UI", Tahoma, sans-serif;
+  --font-display: "El Messiri Variable", "Readex Pro Variable", serif;
+
+  --color-green-50: #eef4ec;
+  --color-green-100: #dce8d8;
+  --color-green-200: #b9d1b4;
+  --color-green-300: #8fb48e;
+  --color-green-600: #2c7050;
+  --color-green-700: #1f5c41;
+  --color-green-800: #174733;
+  --color-green-900: #10352a;
+
+  --color-stone-50: #f7f2e7;
+  --color-stone-100: #f0e9da;
+  --color-stone-200: #e4dac6;
+  --color-stone-300: #cfc2a8;
+  --color-stone-400: #9c907a;
+  --color-stone-500: #756b58;
+  --color-stone-600: #5d5546;
+  --color-stone-700: #4a4438;
+  --color-stone-800: #332f27;
+  --color-stone-900: #221f19;
+
+  --color-sky-50: #e6f2f3;
+  --color-sky-100: #cde4e7;
+  --color-sky-600: #1b7a87;
+  --color-sky-700: #15626d;
+  --color-sky-900: #0e3f47;
+
+  --color-amber-100: #fbebcb;
+  --color-amber-500: #d9962b;
+  --color-amber-600: #b5721a;
+  --color-amber-900: #5f3610;
+
+  --shadow-sm: 0 1px 2px rgb(34 31 25 / 0.05), 0 6px 20px -12px rgb(34 31 25 / 0.18);
 }
 
 html {
   font-size: 18px; /* big text by default */
-  background: #fafaf5;
-  color: #1c1917;
+  background: var(--color-stone-50);
+  color: var(--color-stone-900);
 }
 
-input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+@media (max-width: 359px) {
+  html { font-size: 16px; }
+}
+
+h1, h2 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+button, a { touch-action: manipulation; }
+
+:focus-visible {
+  outline: 3px solid var(--color-amber-500);
+  outline-offset: 2px;
+}
 
 [data-invalid] input {
   border-color: #b91c1c;
+}
+
+/* The water in the palm picture settles into place once. */
+@keyframes settle {
+  from { transform: translateY(40px); }
+}
+.water-level { animation: settle 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .water-level { animation: none; }
 }

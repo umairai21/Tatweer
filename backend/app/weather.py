@@ -13,6 +13,7 @@ Run `python -m app.weather [lat lon]` to try a live fetch.
 
 from __future__ import annotations
 
+import logging
 import sys
 import time
 from dataclasses import dataclass
@@ -21,8 +22,11 @@ from typing import Optional, Protocol
 
 import httpx
 
+from . import settings
 from .advice.config import DEFAULT_CONFIG, AdviceConfig
 from .advice.formulas import SOURCE_LIVE, WeatherInputs, resolve_et0
+
+log = logging.getLogger("uvicorn.error")
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 TIMEOUT_S = 8.0
@@ -53,7 +57,11 @@ class WeatherError(Exception):
 # ---- Fetch ---------------------------------------------------------------------
 
 def fetch_daily(lat: float, lon: float, client: Optional[httpx.Client] = None) -> list[DayWeather]:
-    """Yesterday and today for one location. Raises WeatherError on any failure."""
+    """Yesterday and today for one location. Raises WeatherError on any failure.
+
+    Open-Meteo limits requests per address, and a free host shares its address with
+    other apps. WEATHER_BACKUP_URL is the same service reached through another address.
+    """
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -66,8 +74,17 @@ def fetch_daily(lat: float, lon: float, client: Optional[httpx.Client] = None) -
     own = client is None
     client = client or httpx.Client(timeout=TIMEOUT_S)
     try:
-        r = client.get(OPEN_METEO_URL, params=params)
-        r.raise_for_status()
+        for url in filter(None, (OPEN_METEO_URL, settings.WEATHER_BACKUP_URL)):
+            try:
+                r = client.get(url, params=params)
+            except httpx.HTTPError as e:
+                log.error("weather service not reachable: %s", type(e).__name__)
+                continue
+            if r.status_code == 200:
+                break
+            log.error("weather service error %s: %s", r.status_code, r.text[:200])
+        else:
+            raise WeatherError("no weather service answered")
         daily = r.json()["daily"]
         days = []
         for i, d in enumerate(daily["time"]):
@@ -81,7 +98,7 @@ def fetch_daily(lat: float, lon: float, client: Optional[httpx.Client] = None) -
                 wind_max_kmh=_opt(daily.get("wind_speed_10m_max"), i),
             ))
         return days
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
+    except (KeyError, IndexError, TypeError, ValueError) as e:
         raise WeatherError(str(e)) from e
     finally:
         if own:

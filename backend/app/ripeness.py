@@ -35,15 +35,14 @@ GEMINI_BACKUP_MODEL = "gemini-flash-lite-latest"
 # Status codes that mean "try the backup model": busy, quota used up, server error.
 GEMINI_TRY_BACKUP = {429, 500, 503}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-MAX_PHOTO_BYTES = 4 * 1024 * 1024
-TIMEOUT_S = 45.0
-# Two Gemini tries and one Groq try must fit in the web app's 70 s wait.
-GEMINI_TIMEOUT_S = 20.0
+# The phone sends under 1 MB. Groq refuses requests over 4 MB, and base64 adds a third.
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
+# Two Gemini tries, one Groq try and one Claude try must fit in the web app's 70 s wait.
+TIMEOUT_S = 16.0
 # Groq runs open models. Its docs name this one for images; set GROQ_MODEL if Groq
 # renames it (see console.groq.com/docs/vision for the current list).
 GROQ_DEFAULT_MODEL = "qwen/qwen3.8-27b"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-GROQ_TIMEOUT_S = 20.0
 
 PROMPT = """This photo was sent by a date farmer who wants to know how ripe the fruit is.
 Choose the stage that most of the visible date fruit is in:
@@ -78,11 +77,6 @@ def providers() -> list[str]:
         "claude": os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_PROFILE"),
     }
     return [name for name, key in keys.items() if key]
-
-
-def provider() -> Optional[str]:
-    """The first service tried."""
-    return next(iter(providers()), None)
 
 
 def enabled() -> bool:
@@ -131,7 +125,7 @@ def classify_with_groq(data: bytes, media_type: str) -> RipenessResult:
         ]}],
     }
     try:
-        r = httpx.post(GROQ_URL, json=body, timeout=GROQ_TIMEOUT_S,
+        r = httpx.post(GROQ_URL, json=body, timeout=TIMEOUT_S,
                        headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
     except httpx.HTTPError as e:
         log.error("Groq API not reachable: %s", type(e).__name__)
@@ -174,7 +168,7 @@ def classify_with_gemini(data: bytes, media_type: str) -> RipenessResult:
     }
     for i, model in enumerate(models):
         try:
-            r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=GEMINI_TIMEOUT_S,
+            r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT_S,
                            headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
         except httpx.HTTPError as e:
             log.error("Gemini API not reachable: %s", type(e).__name__)
@@ -201,7 +195,7 @@ def classify_with_gemini(data: bytes, media_type: str) -> RipenessResult:
 
 def classify_with_claude(data: bytes, media_type: str) -> RipenessResult:
     try:
-        client = anthropic.Anthropic(timeout=TIMEOUT_S, max_retries=1)
+        client = anthropic.Anthropic(timeout=TIMEOUT_S, max_retries=0)
         response = client.beta.messages.parse(
             model=MODEL,
             max_tokens=4000,
