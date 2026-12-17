@@ -5,17 +5,27 @@ import { ApiError } from "../api";
 import { fmt } from "../i18n";
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`rounded-2xl border border-stone-200 bg-white p-5 shadow-sm ${className}`}>{children}</section>;
+  return <section className={`min-w-0 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}>{children}</section>;
+}
+
+/** Page heading with its icon. */
+export function PageTitle({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <h1 className="flex items-center gap-3 text-3xl font-semibold text-green-900 sm:text-4xl">
+      {icon && <span className="grid h-13 w-13 shrink-0 place-items-center rounded-2xl bg-green-100 text-green-800">{icon}</span>}
+      {children}
+    </h1>
+  );
 }
 
 const LOOKS = {
-  primary: "bg-green-700 text-white hover:bg-green-800 disabled:bg-stone-400",
-  secondary: "border-2 border-green-700 bg-white text-green-800 hover:bg-green-50 disabled:opacity-50",
-  danger: "bg-red-700 text-white hover:bg-red-800 disabled:bg-stone-400",
+  primary: "bg-green-700 text-white hover:bg-green-800 disabled:bg-stone-200 disabled:text-stone-600",
+  secondary: "border-2 border-green-700/40 bg-white text-green-800 hover:border-green-700 hover:bg-green-50 disabled:opacity-50",
+  danger: "bg-red-700 text-white hover:bg-red-800 disabled:bg-stone-200 disabled:text-stone-600",
 };
 
 export const bigButtonCls = (variant: keyof typeof LOOKS, extra = "") =>
-  `flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-3 py-3 text-xl font-bold ${LOOKS[variant]} ${extra}`;
+  `flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-2 py-3 text-lg sm:text-xl font-semibold transition-colors ${LOOKS[variant]} ${extra}`;
 
 export function BigButton({
   children,
@@ -76,7 +86,7 @@ export function Tick({ checked, onChange, children }: { checked: boolean; onChan
 }
 
 export const inputCls =
-  "w-full rounded-xl border-2 border-stone-300 bg-white px-4 py-3 text-xl focus:border-green-700 focus:outline-none";
+  "w-full rounded-2xl border-2 border-stone-300 bg-white px-4 py-3 text-xl focus:border-green-700 focus:outline-none";
 
 export function Choice<T extends string>({
   value,
@@ -84,7 +94,7 @@ export function Choice<T extends string>({
   onChange,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: React.ReactNode }[];
   onChange: (v: T) => void;
 }) {
   return (
@@ -96,10 +106,11 @@ export function Choice<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-12 flex-1 rounded-xl border-2 px-1 py-2 text-lg font-semibold ${
-            value === o.value ? "border-green-700 bg-green-700 text-white" : "border-stone-300 bg-white text-stone-800"
+          className={`flex min-h-13 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border-2 px-1 py-2 text-lg font-medium transition-colors ${
+            value === o.value ? "border-green-700 bg-green-700 text-white" : "border-stone-300 bg-white text-stone-800 hover:border-green-600"
           }`}
         >
+          {o.icon}
           {o.label}
         </button>
       ))}
@@ -111,7 +122,7 @@ export function Note({ kind = "info", children }: { kind?: "info" | "warn"; chil
   const warn = kind === "warn";
   return (
     <p
-      className={`flex items-start gap-2 rounded-xl p-3 text-base ${
+      className={`flex items-start gap-2 rounded-2xl px-4 py-3 text-base ${
         warn ? "bg-amber-100 text-amber-900" : "bg-sky-50 text-sky-900"
       }`}
     >

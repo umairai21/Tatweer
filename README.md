@@ -1,13 +1,17 @@
+<img src="frontend/public/palm.svg" alt="" width="72">
+
 # Liwa Farm Assistant
 
 Daily, weather-based water advice for small date farms in Liwa (Al Dhafra, Abu Dhabi).
 The aim is to **stop over-watering**: bring farms back to the safe, research-backed amount, step by step.
 Built for the Tatweer Hackathon Edition 2 (Environment track).
 
-**Live app:** https://tatweer-dusky.vercel.app
-**Demo farm:** https://tatweer-dusky.vercel.app/f/demo-liwa (in Arabic: add `?lang=ar`)
+- **Live app:** https://tatweer-dusky.vercel.app
+- **Demo farm:** https://tatweer-dusky.vercel.app/f/demo-liwa (in Arabic: add `?lang=ar`)
 
 The API runs on Render's free plan and sleeps when nobody uses it, so the first page can take about 50 seconds to load.
+
+![Home page](docs/screenshots/home-desktop.png)
 
 ## What it does
 
@@ -19,16 +23,26 @@ The API runs on Render's free plan and sleeps when nobody uses it, so the first 
 - **Map:** tap or drag a pin to set the farm's location.
 - **Share and listen:** send today's advice to WhatsApp, or have the phone read it aloud.
 - **Privacy:** consent at sign-up, and a **My data** page to correct, download or delete everything.
-- **English and Arabic**, built for phones.
+- **English and Arabic**, on phones, tablets and computers.
 - **Team page:** all farms, pickup requests, and a CSV export with names replaced by codes.
 
 ## Screenshots
 
-| Today (English) | Today (Arabic) | Salt check (Arabic) | Results |
-|---|---|---|---|
-| ![Today](docs/screenshots/today-en.png) | ![Today Arabic](docs/screenshots/today-ar.png) | ![Salinity](docs/screenshots/salinity-ar.png) | ![Results](docs/screenshots/results-en.png) |
+| Today | Today (Arabic) | Salt check (Arabic) | Results | Dates |
+|---|---|---|---|---|
+| ![Today](docs/screenshots/today-en.png) | ![Today in Arabic](docs/screenshots/today-ar.png) | ![Salt check in Arabic](docs/screenshots/salinity-ar.png) | ![Results](docs/screenshots/results-en.png) | ![Date ripeness guide](docs/screenshots/dates-en.png) |
 
-Sign-up form: [docs/screenshots/signup-en.png](docs/screenshots/signup-en.png)
+On Today, the water under the palm shows today's advice. The dashed line is the farm's usual amount.
+
+## Built with
+
+| Part | Tools |
+|---|---|
+| Web app | React, TypeScript, Vite, Tailwind CSS, on Vercel |
+| API | Python, FastAPI, SQLModel, on Render |
+| Database | Postgres on Supabase (SQLite on your computer) |
+| Weather | [Open-Meteo](https://open-meteo.com) |
+| Map | [OpenStreetMap](https://www.openstreetmap.org/copyright) |
 
 ## Quick start
 
@@ -137,12 +151,13 @@ After a `git pull`, run the `pip install` and `npm install` commands again in ca
 ## Project layout
 
 ```
-backend/app/advice/     formulas and every constant (config.py)
-backend/app/            API, database, weather, demo seed
-backend/tests/          tests
-frontend/src/pages/     one file per screen
-frontend/src/locales/   English and Arabic text
-docs/                   formulas, decisions, privacy, screenshots
+backend/app/advice/       formulas and every constant (config.py)
+backend/app/              API, database, weather, demo seed
+backend/tests/            tests
+frontend/src/pages/       one file per screen
+frontend/src/components/  shared parts, icons and illustrations
+frontend/src/locales/     English and Arabic text
+docs/                     formulas, decisions, privacy, screenshots
 ```
 
 ## Run the tests
@@ -161,12 +176,13 @@ npm run build         # type-check and build
 npm run check:i18n    # English and Arabic have the same keys
 ```
 
-GitHub runs the same checks on every pull request, on SQLite and Postgres.
+GitHub runs the same checks on every pull request and every push to `main`, with the API tests on both SQLite and Postgres.
 
 ## API endpoints
 
 | Method | Path | What |
 |---|---|---|
+| GET | `/api/health` | Whether the API is running |
 | POST | `/api/farms` | Sign up a farm (consent required). Returns its private token. |
 | GET | `/api/farms/{token}` | Farm profile |
 | PATCH | `/api/farms/{token}` | Correct contact details and location |
@@ -181,9 +197,9 @@ GitHub runs the same checks on every pull request, on SQLite and Postgres.
 | GET | `/api/ripeness/status` | Whether the photo check is turned on |
 | GET / PATCH | `/api/admin/pickups` | Team: list requests / confirm, collect or cancel (`/{id}`) |
 | POST / GET | `/api/farms/{token}/readings` | Weekly salinity reading / history + warning |
-| GET | `/api/farms/{token}/results` | Litres saved, days logged, RO hours, brine avoided |
+| GET | `/api/farms/{token}/results` | Litres and dirhams saved, days logged, RO hours, brine avoided |
 | GET | `/api/admin/farms` | Team list (header `X-Admin-Password`) |
-| GET | `/api/admin/export.csv` | CSV export, names replaced by codes |
+| GET | `/api/admin/export.csv` | CSV export, names replaced by codes (`?anonymize=false` keeps farm names) |
 
 ## Deploy (free tiers)
 
@@ -208,6 +224,7 @@ When you paste values into Render or Vercel, don't press Enter after them. The A
    - `GROQ_API_KEY`: optional, free, tried when Gemini is busy. Setting both is best: Gemini's free model often answers "high demand"
    - To change a model without a code change, add `GEMINI_MODEL` or `GROQ_MODEL` (see [backend/.env.example](backend/.env.example))
    - `ANTHROPIC_API_KEY`: optional, paid, tried last. Leave empty if you don't have one.
+   - `WEATHER_BACKUP_URL`: already filled in from `render.yaml`. If your site has another address, change it to that address plus `/weather`
    - `FRONTEND_ORIGINS`: your Vercel URL from step 3. Put `https://example.com` for now and change it after step 3
 4. When it's live, open `https://<your-api>.onrender.com/api/health`. It should show `{"ok":true}`.
    Note: on the free plan the API sleeps after 15 minutes idle, and the first request then takes about 50 seconds. Open the link yourself a minute before a demo or tester session.
@@ -257,10 +274,12 @@ CODEV - Alpha
 
 ## AI tools used
 
-- **Claude Code (Anthropic):** helped write, test and review the code and documentation.
+- **Claude Code (Anthropic):** helped write, test and review the code and documentation, and draw the logo and illustrations.
 
 In the app, AI is used only for the optional date photo check (Google Gemini, Groq or Anthropic Claude), which picks a ripeness stage from a fixed list. The water advice uses no AI: it comes from the fixed formulas in [docs/FORMULAS.md](docs/FORMULAS.md).
 
 ## Licence
 
 © 2026 CODEV - Alpha. All rights reserved.
+
+The fonts, El Messiri and Readex Pro, are under the SIL Open Font License.

@@ -37,10 +37,10 @@ export function fmt(n: number, maxFrac = 0): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: maxFrac }).format(n);
 }
 
-/** Show an ISO date, e.g. "Thu 17 Dec". */
-export function fmtDate(iso: string): string {
+/** Show an ISO date, e.g. "Thu 17 Dec", or "17 Dec" where space is short. */
+export function fmtDate(iso: string, weekday = true): string {
   const locale = i18n.language === "ar" ? "ar-AE-u-nu-latn" : "en-GB";
-  return new Date(iso + "T00:00:00").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso + "T00:00:00").toLocaleDateString(locale, { weekday: weekday ? "short" : undefined, day: "numeric", month: "short" });
 }
 
 /** Today in the UAE (UTC+4, no daylight saving) plus some days, as YYYY-MM-DD. */

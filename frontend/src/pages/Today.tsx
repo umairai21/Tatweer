@@ -1,9 +1,11 @@
-import { CheckCircle2, Droplets, FlaskConical, Loader2, Timer, Wind } from "lucide-react";
+import { CheckCircle2, Loader2, Timer, Wind } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { api, type Today as TodayData } from "../api";
 import { ListenButton, WhatsAppButton } from "../components/AdviceActions";
+import { PalmGauge } from "../components/Scene";
+import { SaltIcon } from "../components/icons";
 import { BigButton, Card, Choice, ErrorBox, Loading, Note, NumInput, errorText, num, useLoad } from "../components/ui";
 import { fmt, fmtDate } from "../i18n";
 
@@ -28,70 +30,85 @@ export default function Today() {
   // Read aloud and shared. It must never contain the private farm link.
   const advice = [`${fmt(d.litres_per_palm)} ${t("today.litres_per_palm")}`, minutes, total, mix].filter(Boolean);
 
-  return (
-    <div className="space-y-4">
-      <Card className="text-center">
-        <h1 className="mb-1 text-lg font-semibold text-stone-600">{t("today.title")}</h1>
-        <p className="flex items-center justify-center gap-2 text-7xl font-extrabold text-green-800" dir="ltr">
-          <Droplets aria-hidden className="h-14 w-14 text-sky-600" />
-          {fmt(d.litres_per_palm)}
-        </p>
-        <p className="mt-1 text-xl font-semibold">{t("today.litres_per_palm")}</p>
+  const comparison = t("today.comparison", { usual: fmt(d.baseline_litres_per_palm), advice: fmt(d.litres_per_palm) });
 
-        {minutes && (
-          <p className="mt-4 flex items-center justify-center gap-2 text-xl">
-            <Timer aria-hidden className="h-6 w-6 text-stone-600" />
-            {minutes}
+  return (
+    <div className="grid gap-4 lg:grid-cols-5 lg:items-start lg:gap-6">
+      <section className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm sm:grid sm:grid-cols-2 lg:col-span-3">
+        <div className="flex flex-col justify-center p-5 text-center sm:p-7 sm:text-start">
+          <h1 className="text-2xl font-semibold text-green-900">{t("today.title")}</h1>
+          <p className="text-base text-stone-600">{fmtDate(d.date)}</p>
+          <p className="mt-3 text-7xl leading-none font-semibold tracking-tight text-green-800 lg:text-8xl">{fmt(d.litres_per_palm)}</p>
+          <p className="mt-2 text-xl font-medium">{t("today.litres_per_palm")}</p>
+          {minutes && (
+            <p className="mt-4 flex items-center justify-center gap-2 text-lg sm:justify-start">
+              <Timer aria-hidden className="h-6 w-6 shrink-0 text-sky-700" />
+              {minutes}
+            </p>
+          )}
+          <p className="mt-1 text-lg text-stone-700">{total}</p>
+        </div>
+        <div className="h-64 sm:h-full sm:min-h-96">
+          <PalmGauge
+            advice={d.litres_per_palm}
+            usual={d.baseline_litres_per_palm}
+            adviceLabel={`${fmt(d.litres_per_palm)} ${t("common.l")}`}
+            usualLabel={`${fmt(d.baseline_litres_per_palm)} ${t("common.l")}`}
+            label={comparison}
+          />
+        </div>
+        <p className="border-t border-stone-200 bg-stone-50 px-5 py-3 text-center text-base text-stone-700 sm:col-span-2">{comparison}</p>
+      </section>
+
+      <div className="space-y-4 lg:col-span-2">
+        <DoneBox token={token} today={d} onLogged={(l) => setData({ ...d, logged_litres_per_palm: l })} />
+
+        {mix && (
+          <Card className="space-y-3">
+            <p className="flex items-center gap-3 text-lg font-medium">
+              <SaltIcon className="h-8 w-8 text-sky-700" />
+              {mix}
+            </p>
+            {d.ro_percent! > 0 && (
+              <div aria-hidden className="flex h-3 gap-1 overflow-hidden rounded-full">
+                <span className="bg-sky-600" style={{ width: `${d.ro_percent}%` }} />
+                <span className="flex-1 bg-amber-500" />
+              </div>
+            )}
+          </Card>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <ListenButton text={advice.join(". ")} />
+          <WhatsAppButton
+            label="WhatsApp"
+            text={[`${t("today.title")} (${fmtDate(d.date)})`, ...advice, t("today.guidance")].join("\n")}
+          />
+        </div>
+
+        {d.reasons.length > 0 && (
+          <p className="flex items-center gap-2 px-1 text-lg">
+            <Wind aria-hidden className="h-6 w-6 shrink-0 text-stone-600" />
+            {d.reasons.map((r) => t(`reasons.${r}`)).join(" · ")}
           </p>
         )}
-        <p className="mt-2 text-lg text-stone-700">{total}</p>
-      </Card>
 
-      {mix && (
-        <Card>
-          <p className="flex items-center gap-3 text-xl font-semibold">
-            <FlaskConical aria-hidden className="h-7 w-7 shrink-0 text-sky-700" />
-            {mix}
-          </p>
-        </Card>
-      )}
-
-      <DoneBox token={token} today={d} onLogged={(l) => setData({ ...d, logged_litres_per_palm: l })} />
-
-      <div className="grid grid-cols-2 gap-3">
-        <ListenButton text={advice.join(". ")} />
-        <WhatsAppButton
-          label="WhatsApp"
-          text={[`${t("today.title")} (${fmtDate(d.date)})`, ...advice, t("today.guidance")].join("\n")}
-        />
-      </div>
-
-      {d.reasons.length > 0 && (
-        <p className="flex items-center gap-2 px-1 text-lg">
-          <Wind aria-hidden className="h-6 w-6 shrink-0 text-stone-600" />
-          {d.reasons.map((r) => t(`reasons.${r}`)).join(" · ")}
-        </p>
-      )}
-
-      <p className="px-1 text-lg text-stone-700">
-        {t("today.comparison", { usual: fmt(d.baseline_litres_per_palm), advice: fmt(d.litres_per_palm) })}
-      </p>
-
-      {notes.map((n) =>
-        n === "no_ec_reading" ? (
-          <Note key={n}>
-            <Link to={`/f/${token}/salinity`} className="underline">
+        {notes.map((n) =>
+          n === "no_ec_reading" ? (
+            <Note key={n}>
+              <Link to={`/f/${token}/salinity`} className="underline">
+                {t(`notes.${n}`)}
+              </Link>
+            </Note>
+          ) : (
+            <Note key={n} kind={warnNotes.has(n) ? "warn" : "info"}>
               {t(`notes.${n}`)}
-            </Link>
-          </Note>
-        ) : (
-          <Note key={n} kind={warnNotes.has(n) ? "warn" : "info"}>
-            {t(`notes.${n}`)}
-          </Note>
-        ),
-      )}
+            </Note>
+          ),
+        )}
 
-      <p className="px-1 text-base text-stone-600">{t("today.guidance")}</p>
+        <p className="px-1 text-base text-stone-600">{t("today.guidance")}</p>
+      </div>
     </div>
   );
 }

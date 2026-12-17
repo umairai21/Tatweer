@@ -1,8 +1,9 @@
-import { MapPin, Truck } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type AdminPickup } from "../api";
 import { fmtDate, uaeDate } from "../i18n";
+import { FrondIcon } from "./icons";
 import { BigButton, Card, ErrorBox, Note, errorText, inputCls, useLoad } from "./ui";
 
 export default function TeamPickups({ pw }: { pw: string }) {
@@ -10,13 +11,15 @@ export default function TeamPickups({ pw }: { pw: string }) {
   const { data, error, reload } = useLoad(() => api.adminPickups(pw), [pw]);
   return (
     <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-xl font-bold text-green-900">
-        <Truck aria-hidden className="h-7 w-7" />
+      <h2 className="flex items-center gap-2 text-2xl font-semibold text-green-900">
+        <FrondIcon className="h-8 w-8" />
         {t("team.pickups")}
       </h2>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {data?.length === 0 && <p className="text-stone-600">{t("team.no_pickups")}</p>}
-      {data?.map((p) => <Row key={p.id} p={p} pw={pw} onChange={reload} />)}
+      <div className="grid gap-4 sm:grid-cols-2 sm:items-start lg:grid-cols-3">
+        {data?.map((p) => <Row key={p.id} p={p} pw={pw} onChange={reload} />)}
+      </div>
     </section>
   );
 }

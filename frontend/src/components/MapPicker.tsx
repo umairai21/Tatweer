@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 // Inline pin: Leaflet's default marker images break when bundled.
 const PIN = L.divIcon({
   className: "",
-  html: '<svg width="40" height="48" viewBox="0 0 40 48"><path d="M20 47C20 47 37 29 37 18A17 17 0 1 0 3 18C3 29 20 47 20 47Z" fill="#15803d" stroke="#fff" stroke-width="3"/><circle cx="20" cy="18" r="6" fill="#fff"/></svg>',
+  html: '<svg width="40" height="48" viewBox="0 0 40 48"><path d="M20 47C20 47 37 29 37 18A17 17 0 1 0 3 18C3 29 20 47 20 47Z" fill="#1f5c41" stroke="#fff" stroke-width="3"/><circle cx="20" cy="18" r="6" fill="#fff"/></svg>',
   iconSize: [40, 48],
   iconAnchor: [20, 47],
 });
@@ -58,5 +58,5 @@ export default function MapPicker({ lat, lon, label, onPick }: Props) {
   }, [lat, lon]);
 
   // isolate: keeps Leaflet's high z-indexes below the app's own bars.
-  return <div ref={box} dir="ltr" role="application" aria-label={label} className="isolate h-80 w-full rounded-xl border-2 border-stone-300" />;
+  return <div ref={box} dir="ltr" role="application" aria-label={label} className="isolate h-80 w-full rounded-2xl border-2 border-stone-300" />;
 }
