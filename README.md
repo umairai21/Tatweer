@@ -4,7 +4,23 @@ Daily, weather-based water advice for small date farms in Liwa (Al Dhafra, Abu D
 The aim is to **stop over-watering**: bring farms back to the safe, research-backed amount, step by step.
 Built for the Tatweer Hackathon Edition 2 (Environment track).
 
-**Live app:** not online yet. To run it on your computer, see [Quick start](#quick-start).
+**Live app:** https://tatweer-dusky.vercel.app
+**Demo farm:** https://tatweer-dusky.vercel.app/f/demo-liwa (in Arabic: add `?lang=ar`)
+
+The API runs on Render's free plan and sleeps when nobody uses it, so the first page can take about 50 seconds to load.
+
+## What it does
+
+- **Today's water:** litres per palm (and pump minutes) from today's weather, the farm's details and the salt in its water. It cuts at most 15% a week from the farm's usual amount and never goes below a safe minimum.
+- **Salt check:** a weekly salinity reading. Farms with an RO unit get the share of RO water to mix in, and a warning when the well gets saltier.
+- **Done:** the farmer records what they actually gave. **Results** shows litres saved, savings in dirhams (if the pumping cost is given), RO hours and brine avoided.
+- **Frond pickup:** the farmer asks for cut palm fronds to be collected; the team confirms the day on the team page.
+- **Are my dates ripe?** A photo check that picks a ripeness stage (needs a free AI key, see below), plus a colour guide that always works.
+- **Map:** tap or drag a pin to set the farm's location.
+- **Share and listen:** send today's advice to WhatsApp, or have the phone read it aloud.
+- **Privacy:** consent at sign-up, and a **My data** page to correct, download or delete everything.
+- **English and Arabic**, built for phones.
+- **Team page:** all farms, pickup requests, and a CSV export with names replaced by codes.
 
 ## Screenshots
 
@@ -114,6 +130,7 @@ After a `git pull`, run the `pip install` and `npm install` commands again in ca
 | Port 8000 is already in use | Stop the other program that is using it (often an API you left running), then start again. |
 | "This farm link is not valid" on the demo farm | Run the `app.seed` command again. It creates or resets the demo farm. |
 | Team page is turned off | Check that `backend/.env` exists and `ADMIN_PASSWORD` is not empty, then restart the API. |
+| "The photo check did not work" | The AI service was busy or the key is wrong. The API terminal shows a line starting `Gemini API error` or `Groq API error` with the reason. Error 503 means busy: try again in a few minutes. |
 | "Our server had a problem" after a `git pull` | The database may have changed. Reset it as described in the next row. |
 | Want to start with an empty database | Stop the API, delete `backend/liwa.db`, and run the `app.seed` command again. This deletes every farm on your computer. |
 
@@ -172,12 +189,14 @@ GitHub runs the same checks on every pull request, on SQLite and Postgres.
 
 Do these in order. Each takes about 5 minutes.
 
+When you paste values into Render or Vercel, don't press Enter after them. The API ignores stray spaces and line breaks, but the web app's settings don't.
+
 **1. Database (Supabase)**
-1. Create a project at supabase.com. Save the database password.
+1. Create a project at supabase.com. Save the database password. Use letters and numbers only: symbols such as `@`, `#`, `/` or `%` break the connection string.
 2. Click **Connect**, then copy the **Session pooler** connection string. Don't use "Direct connection": it's IPv6 only, and Render can't reach it. It looks like
    `postgresql://postgres.xxxx:[PASSWORD]@aws-0-<region>.pooler.supabase.com:5432/postgres`.
    Put your password in place of `[PASSWORD]`.
-3. Tables are created automatically when the API starts.
+3. Tables and the demo farm are created automatically when the API starts.
 
 **2. API (Render)**
 1. Push this repo to GitHub.
@@ -186,25 +205,38 @@ Do these in order. Each takes about 5 minutes.
    - `DATABASE_URL`: the Supabase string from step 1
    - `ADMIN_PASSWORD`: at least 12 characters, or the team page stays off. Share it with the team only
    - `GEMINI_API_KEY`: optional, free, turns on the photo ripeness check (see above for how to get one)
-   - `GROQ_API_KEY`: optional, free, tried when Gemini is busy
+   - `GROQ_API_KEY`: optional, free, tried when Gemini is busy. Setting both is best: Gemini's free model often answers "high demand"
+   - To change a model without a code change, add `GEMINI_MODEL` or `GROQ_MODEL` (see [backend/.env.example](backend/.env.example))
    - `ANTHROPIC_API_KEY`: optional, paid, tried last. Leave empty if you don't have one.
-   - `FRONTEND_ORIGINS`: your Vercel URL from step 3 (you can update it after step 3)
+   - `FRONTEND_ORIGINS`: your Vercel URL from step 3. Put `https://example.com` for now and change it after step 3
 4. When it's live, open `https://<your-api>.onrender.com/api/health`. It should show `{"ok":true}`.
    Note: on the free plan the API sleeps after 15 minutes idle, and the first request then takes about 50 seconds. Open the link yourself a minute before a demo or tester session.
 
 **3. Web app (Vercel)**
-1. vercel.com: **Add New → Project**, then import the repo.
-2. Set **Root Directory** to `frontend`. Vercel detects Vite.
-3. Add the env vars:
+1. vercel.com: **Add New → Project**, then click **Import** next to the repo. Don't use the **Deploy** box at the top, which skips the settings.
+2. Vercel finds two apps and offers a "Services" setup without a Deploy button. On the **frontend** row, click **Import single project**. Check that **Root Directory** is `frontend` and the preset is **Vite**. (The backend runs on Render, not Vercel.)
+3. Add the env vars **before** you deploy. The web app reads them while it builds; if you change them later, use **Deployments → ⋯ → Redeploy**.
    - `VITE_API_URL`: `https://<your-api>.onrender.com` (no trailing slash)
    - `VITE_PRIVACY_CONTACT`: the email address shown on the privacy page
-4. Deploy. Then go back to Render and set `FRONTEND_ORIGINS` to the Vercel URL, e.g. `https://liwa-farm.vercel.app`.
+4. Deploy. Copy the site address from **Domains**, then go back to Render and set `FRONTEND_ORIGINS` to it with `https://` in front and no `/` at the end, e.g. `https://tatweer-dusky.vercel.app`.
 
 **4. Check**
 - `https://<your-app>.vercel.app/f/demo-liwa` shows the demo farm.
 - Register a test farm, press **Done**, add a salt reading, and look at **Results**.
-- Open `/team`, enter the password and export the CSV.
+- Book a frond pickup, then open `/team`, enter the password, confirm the pickup and export the CSV.
+- On **Dates**, upload a photo of dates.
 - Rate limits count each visitor separately through the `cf-connecting-ip` header. Enter a wrong team password 6 times on Wi-Fi, then check that a phone on mobile data can still sign in.
+
+**If something doesn't work online**
+
+| Problem | Fix |
+|---|---|
+| Render deploy fails with `database "postgres" does not exist` | The `DATABASE_URL` value had a line break at the end. The API now removes it; redeploy. |
+| Render deploy fails with `password authentication failed` | Wrong password in `DATABASE_URL`, or `[PASSWORD]` and its brackets weren't replaced. |
+| Every page in the app says it can't reach the server | `VITE_API_URL` (Vercel) or `FRONTEND_ORIGINS` (Render) doesn't match the real address. Fix it; after changing `VITE_API_URL`, redeploy on Vercel. |
+| Team page is turned off | `ADMIN_PASSWORD` on Render is shorter than 12 characters. |
+| "The photo check did not work" | Render → **Logs**: look for `Gemini API error` or `Groq API error`. 503 = busy, try later or add the other key; 429 = free daily limit used; 400 or 401 = wrong key; 404 = the model was renamed, set `GEMINI_MODEL` or `GROQ_MODEL`. |
+| Map shows "Access blocked" | Reload the page after the latest deploy. The map must send the site address to OpenStreetMap, which the current code does. |
 
 ## Docs
 

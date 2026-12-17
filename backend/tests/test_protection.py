@@ -200,3 +200,16 @@ def test_weather_outage_is_not_retried_at_once(monkeypatch):
         with pytest.raises(w.WeatherError):
             w.fetch_daily_shared(23.13, 53.79)
     assert len(calls) == 1
+
+
+def test_pasted_settings_lose_stray_line_breaks():
+    """A value pasted into Render with a line break at the end must still work."""
+    import os
+    import subprocess
+    import sys
+    env = {**os.environ, "DATABASE_URL": "postgresql://u:p@host:5432/postgres\n",
+           "ADMIN_PASSWORD": " a-long-team-password \n"}
+    out = subprocess.run(
+        [sys.executable, "-c", "from app import settings; print(repr(settings.DATABASE_URL), repr(settings.ADMIN_PASSWORD))"],
+        env=env, capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "'postgresql+psycopg://u:p@host:5432/postgres' 'a-long-team-password'"

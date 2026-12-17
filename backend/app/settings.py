@@ -8,6 +8,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Values pasted into a hosting dashboard often keep a trailing space or line break,
+# which breaks database links, passwords and keys. Settings never need them.
+for _name, _value in list(os.environ.items()):
+    if _value != _value.strip():
+        os.environ[_name] = _value.strip()
+
 
 def _db_url() -> str:
     url = os.getenv("DATABASE_URL", "sqlite:///./liwa.db")
