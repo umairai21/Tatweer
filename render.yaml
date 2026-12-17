@@ -20,7 +20,9 @@ services:
         sync: false
       - key: ADMIN_PASSWORD      # team page password, 12 characters or more
         sync: false
-      - key: ANTHROPIC_API_KEY   # optional: turns on the photo ripeness check
+      - key: GEMINI_API_KEY      # optional, free tier: turns on the photo ripeness check
+        sync: false
+      - key: ANTHROPIC_API_KEY   # optional, paid: used for photos only if GEMINI_API_KEY is empty
         sync: false
       - key: FRONTEND_ORIGINS    # e.g. https://liwa-farm.vercel.app
         sync: false

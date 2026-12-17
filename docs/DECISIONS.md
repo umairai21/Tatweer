@@ -49,3 +49,4 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 45. **Photo checks have daily limits** (10 per farm, 100 in total) because each one costs money. Failed attempts count too.
 46. **The colour guide always works,** even without an API key. The stage descriptions need review by a date expert.
 47. **The map uses OpenStreetMap,** which is free and needs no key. It loads only when opened. It shows roads and place names, not satellite images.
+48. **The photo check can also use Google Gemini, which has a free tier.** The team has no paid Claude account. If `GEMINI_API_KEY` is set, Gemini is used (model `gemini-flash-latest`, or `GEMINI_MODEL`); otherwise Claude if its key is set; otherwise only the colour guide. Gemini gets the same prompt and the same fixed list of stages. On the free tier Google may use the photos to improve its products, so the privacy notice says so.

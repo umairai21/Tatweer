@@ -1,8 +1,12 @@
-"""Date ripeness check from a photo, using Claude's image understanding.
+"""Date ripeness check from a photo, using an AI model that can read images.
+
+Two services are supported. Google Gemini is used when GEMINI_API_KEY is set (it has
+a free tier); otherwise Anthropic Claude when ANTHROPIC_API_KEY is set; otherwise the
+photo check is off and the app shows only the colour guide.
 
 The model only picks a stage from a fixed list. All advice shown to the farmer
 comes from the translation files, and the result never changes the water advice.
-Photos are sent to the Claude API for this one request and are not stored by us.
+Photos are sent to the AI service for this one request and are not stored by us.
 """
 
 from __future__ import annotations
@@ -13,11 +17,16 @@ import os
 from typing import Literal, Optional
 
 import anthropic
-from pydantic import BaseModel
+import httpx
+from pydantic import BaseModel, ValidationError
 
 log = logging.getLogger(__name__)
 
 MODEL = "claude-opus-5-5"
+# "gemini-flash-latest" always points to Google's current Flash model. Set GEMINI_MODEL
+# to pin one, e.g. if Google moves the free tier to another model.
+GEMINI_DEFAULT_MODEL = "gemini-flash-latest"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MAX_PHOTO_BYTES = 4 * 1024 * 1024
 TIMEOUT_S = 45.0
 
@@ -46,8 +55,17 @@ class RipenessError(Exception):
     """The photo check could not be completed."""
 
 
+def provider() -> Optional[Literal["gemini", "claude"]]:
+    """Which AI service checks photos, from the keys that are set."""
+    if os.getenv("GEMINI_API_KEY"):
+        return "gemini"
+    if os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_PROFILE"):
+        return "claude"
+    return None
+
+
 def enabled() -> bool:
-    return bool(os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_PROFILE"))
+    return provider() is not None
 
 
 def image_type(data: bytes) -> Optional[str]:
@@ -62,6 +80,56 @@ def image_type(data: bytes) -> Optional[str]:
 
 
 def classify_photo(data: bytes, media_type: str) -> RipenessResult:
+    if provider() == "gemini":
+        return classify_with_gemini(data, media_type)
+    return classify_with_claude(data, media_type)
+
+
+# Gemini's JSON schema format (an OpenAPI subset), matching RipenessResult.
+GEMINI_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "stage": {"type": "STRING", "enum": list(RipenessResult.model_fields["stage"].annotation.__args__)},
+        "confidence": {"type": "STRING", "enum": ["low", "medium", "high"]},
+        "mixed": {"type": "BOOLEAN"},
+    },
+    "required": ["stage", "confidence", "mixed"],
+}
+
+
+def classify_with_gemini(data: bytes, media_type: str) -> RipenessResult:
+    model = os.getenv("GEMINI_MODEL") or GEMINI_DEFAULT_MODEL
+    body = {
+        "contents": [{"role": "user", "parts": [
+            {"inlineData": {"mimeType": media_type, "data": base64.standard_b64encode(data).decode("ascii")}},
+            {"text": PROMPT},
+        ]}],
+        "generationConfig": {"responseMimeType": "application/json", "responseSchema": GEMINI_SCHEMA},
+    }
+    try:
+        r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT_S,
+                       headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    except httpx.HTTPError as e:
+        raise RipenessError("connection") from e
+    if r.status_code == 429:
+        raise RipenessError("rate limited")      # free tier: per-minute or per-day quota used up
+    if r.status_code != 200:
+        # The key is in a header, so the logged URL and message don't contain it.
+        log.error("Gemini API error %s for model %s: %s", r.status_code, model, r.text[:300])
+        raise RipenessError("api error")
+    try:
+        candidate = r.json()["candidates"][0]
+        if candidate.get("finishReason") != "STOP":
+            raise RipenessError(f"no result: {candidate.get('finishReason')}")
+        text = "".join(p.get("text", "") for p in candidate["content"]["parts"])
+        return RipenessResult.model_validate_json(text)
+    except (KeyError, IndexError, TypeError, ValueError, ValidationError) as e:
+        # No candidates means Google blocked the request (see promptFeedback).
+        log.error("Gemini gave no usable result: %s", type(e).__name__)
+        raise RipenessError("bad response") from e
+
+
+def classify_with_claude(data: bytes, media_type: str) -> RipenessResult:
     try:
         client = anthropic.Anthropic(timeout=TIMEOUT_S, max_retries=1)
         response = client.beta.messages.parse(

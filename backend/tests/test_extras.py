@@ -3,6 +3,7 @@
 from datetime import timedelta
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from app import main, ripeness, security, seed, settings
@@ -67,6 +68,7 @@ def photo(env, token, data=JPEG):
 @pytest.fixture
 def ai(env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     state = SimpleNamespace(calls=[], fail=False)
 
     def fake(data, media_type):
@@ -88,6 +90,7 @@ def test_photo_check(env, ai):
 def test_photo_check_off_without_key(env, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_PROFILE", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     assert env.client.get("/api/ripeness/status").json() == {"photo_enabled": False}
     assert photo(env, make_farm(env)).status_code == 503
 
@@ -138,3 +141,63 @@ def test_pickups_and_photo_checks_are_exported_and_deleted(env, ai):
     assert data["ripeness_checks"][0]["stage"] == "rutab"
     assert env.client.delete(f"/api/farms/{token}").status_code == 204
     assert env.client.get("/api/admin/pickups", headers=ADMIN).json() == []
+
+
+# ---- Gemini (Google's replies are faked) ---------------------------------------------------
+
+def gemini_reply(status=200, text='{"stage": "khalal", "confidence": "medium", "mixed": false}',
+                 finish="STOP"):
+    body = {"candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": finish}]}
+    return httpx.Response(status, json=body if status == 200 else {"error": {"message": "x"}})
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-test")        # Gemini wins when both are set
+    state = SimpleNamespace(reply=gemini_reply(), sent=None)
+
+    def fake_post(url, json, headers, timeout):
+        state.sent = SimpleNamespace(url=url, json=json, headers=headers)
+        return state.reply
+
+    monkeypatch.setattr(ripeness.httpx, "post", fake_post)
+    return state
+
+
+def test_gemini_is_used_when_its_key_is_set(gemini):
+    assert ripeness.provider() == "gemini"
+    r = ripeness.classify_photo(JPEG, "image/jpeg")
+    assert (r.stage, r.confidence, r.mixed) == ("khalal", "medium", False)
+    assert "gemini-flash-latest:generateContent" in gemini.sent.url
+    assert gemini.sent.headers["x-goog-api-key"] == "g-test"
+    assert "g-test" not in gemini.sent.url                   # key never in the URL (logs)
+    part = gemini.sent.json["contents"][0]["parts"][0]["inlineData"]
+    assert part["mimeType"] == "image/jpeg"
+
+
+def test_gemini_model_can_be_changed(gemini, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-other-flash")
+    ripeness.classify_photo(JPEG, "image/jpeg")
+    assert "/gemini-other-flash:generateContent" in gemini.sent.url
+
+
+@pytest.mark.parametrize("reply", [
+    gemini_reply(429),                                     # free quota used up
+    gemini_reply(400),                                     # bad key or model name
+    gemini_reply(text="not json"),
+    gemini_reply(text='{"stage": "ripe", "confidence": "high", "mixed": false}'),
+    gemini_reply(finish="SAFETY"),
+    httpx.Response(200, json={"promptFeedback": {"blockReason": "OTHER"}}),
+])
+def test_gemini_failures_become_a_retry_message(gemini, reply):
+    gemini.reply = reply
+    with pytest.raises(ripeness.RipenessError):
+        ripeness.classify_photo(JPEG, "image/jpeg")
+
+
+def test_photo_check_through_the_api_with_gemini(env, gemini):
+    assert env.client.get("/api/ripeness/status").json() == {"photo_enabled": True}
+    assert photo(env, make_farm(env)).json() == {"stage": "khalal", "confidence": "medium", "mixed": False}
+    gemini.reply = gemini_reply(429)
+    assert photo(env, make_farm(env)).status_code == 502

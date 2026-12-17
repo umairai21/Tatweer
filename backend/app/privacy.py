@@ -12,7 +12,7 @@ from .models import (
 )
 
 # Change this whenever the privacy notice or the consent wording changes.
-CONSENT_VERSION = "2026-12-17.2"
+CONSENT_VERSION = "2026-12-17.3"
 
 # Every table that holds rows for one farm. Add new farm tables here.
 FARM_TABLES = {

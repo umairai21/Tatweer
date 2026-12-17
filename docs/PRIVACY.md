@@ -13,7 +13,7 @@ The app is designed around the UAE Personal Data Protection Law (Federal Decree-
 | Farm details, pumping cost (optional), water logs, salt readings | Daily advice and measured savings | Same |
 | Consent: wording version, time, both answers | Proof of consent | Same |
 | Frond pickup requests: day, size, note | Arrange the collection | Same; the team sees name, phone and location on the team page |
-| Date photos | Ripeness stage | Anthropic (Claude API), not stored by us. We store only the stage and date, for the daily limits |
+| Date photos | Ripeness stage | Google (Gemini API) if `GEMINI_API_KEY` is set, else Anthropic (Claude API). Not stored by us. On Gemini's free tier Google may keep and use them to improve its products, so the notice says so. We store only the stage and date, for the daily limits |
 | Map views | Choosing the farm location | OpenStreetMap tile servers see the visitor's IP and the area shown |
 
 Vercel serves the web pages and sees visitors' IP addresses. The API uses IP addresses in memory for rate limits and does not store them in the database. Hosting providers keep their own logs.
