@@ -91,6 +91,7 @@ def test_photo_check_off_without_key(env, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_PROFILE", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     assert env.client.get("/api/ripeness/status").json() == {"photo_enabled": False}
     assert photo(env, make_farm(env)).status_code == 503
 
@@ -154,7 +155,8 @@ def gemini_reply(status=200, text='{"stage": "khalal", "confidence": "medium", "
 @pytest.fixture
 def gemini(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "g-test")
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-test")        # Gemini wins when both are set
+    for other in ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(other, raising=False)
     state = SimpleNamespace(reply=gemini_reply(), replies=[], urls=[], sent=None)
 
     def fake_post(url, json, headers, timeout):
@@ -217,3 +219,50 @@ def test_gemini_bad_key_does_not_try_the_backup(gemini):
     with pytest.raises(ripeness.RipenessError):
         ripeness.classify_photo(JPEG, "image/jpeg")
     assert len(gemini.urls) == 1
+
+
+
+# ---- Groq, and trying services in turn (replies are faked) ---------------------------------
+
+def groq_reply(status=200, text='{"stage": "tamr", "confidence": "high", "mixed": false}'):
+    body = {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+    return httpx.Response(status, json=body if status == 200 else {"error": {"message": "x"}})
+
+
+def test_order_of_services(monkeypatch):
+    for k in ("GEMINI_API_KEY", "GROQ_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(k, raising=False)
+    assert ripeness.providers() == [] and not ripeness.enabled()
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
+    monkeypatch.setenv("GROQ_API_KEY", "q")
+    assert ripeness.providers() == ["groq", "claude"]
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    assert ripeness.providers() == ["gemini", "groq", "claude"]
+
+
+def test_groq_alone(gemini, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY")
+    monkeypatch.setenv("GROQ_API_KEY", "q-test")
+    gemini.reply = groq_reply(text='<think>brown, wrinkled</think> {"stage": "tamr", "confidence": "high", "mixed": false}')
+    assert ripeness.classify_photo(JPEG, "image/jpeg").stage == "tamr"
+    sent = gemini.sent
+    assert sent.url == ripeness.GROQ_URL and sent.headers["Authorization"] == "Bearer q-test"
+    assert sent.json["model"] == ripeness.GROQ_DEFAULT_MODEL
+    assert sent.json["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_groq_is_used_when_gemini_is_busy(gemini, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "q-test")
+    gemini.replies = [gemini_reply(503), gemini_reply(503), groq_reply()]
+    assert ripeness.classify_photo(JPEG, "image/jpeg").stage == "tamr"
+    assert len(gemini.urls) == 3 and gemini.urls[-1] == ripeness.GROQ_URL
+
+
+@pytest.mark.parametrize("reply", [groq_reply(429), groq_reply(404), groq_reply(text="ripe"),
+                                   groq_reply(text='{"stage": "ripe", "confidence": "high", "mixed": false}')])
+def test_groq_failures(gemini, monkeypatch, reply):
+    monkeypatch.delenv("GEMINI_API_KEY")
+    monkeypatch.setenv("GROQ_API_KEY", "q-test")
+    gemini.reply = reply
+    with pytest.raises(ripeness.RipenessError):
+        ripeness.classify_photo(JPEG, "image/jpeg")

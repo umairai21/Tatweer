@@ -1,8 +1,11 @@
 """Date ripeness check from a photo, using an AI model that can read images.
 
-Two services are supported. Google Gemini is used when GEMINI_API_KEY is set (it has
-a free tier); otherwise Anthropic Claude when ANTHROPIC_API_KEY is set; otherwise the
-photo check is off and the app shows only the colour guide.
+Three services are supported, each turned on by its key. They are tried in this order,
+and the next one is used when one fails (busy, quota used up, no answer):
+  1. Google Gemini (GEMINI_API_KEY, free tier)
+  2. Groq (GROQ_API_KEY, free tier, open models)
+  3. Anthropic Claude (ANTHROPIC_API_KEY, paid)
+With no key the photo check is off and the app shows only the colour guide.
 
 The model only picks a stage from a fixed list. All advice shown to the farmer
 comes from the translation files, and the result never changes the water advice.
@@ -14,6 +17,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import re
 from typing import Literal, Optional
 
 import anthropic
@@ -33,8 +37,13 @@ GEMINI_TRY_BACKUP = {429, 500, 503}
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MAX_PHOTO_BYTES = 4 * 1024 * 1024
 TIMEOUT_S = 45.0
-# Two Gemini tries must fit in the web app's 70 s wait.
-GEMINI_TIMEOUT_S = 30.0
+# Two Gemini tries and one Groq try must fit in the web app's 70 s wait.
+GEMINI_TIMEOUT_S = 20.0
+# Groq runs open models. Its docs name this one for images; set GROQ_MODEL if Groq
+# renames it (see console.groq.com/docs/vision for the current list).
+GROQ_DEFAULT_MODEL = "qwen/qwen3.8-27b"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_TIMEOUT_S = 20.0
 
 PROMPT = """This photo was sent by a date farmer who wants to know how ripe the fruit is.
 Choose the stage that most of the visible date fruit is in:
@@ -61,17 +70,23 @@ class RipenessError(Exception):
     """The photo check could not be completed."""
 
 
-def provider() -> Optional[Literal["gemini", "claude"]]:
-    """Which AI service checks photos, from the keys that are set."""
-    if os.getenv("GEMINI_API_KEY"):
-        return "gemini"
-    if os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_PROFILE"):
-        return "claude"
-    return None
+def providers() -> list[str]:
+    """AI services that have a key, in the order they are tried."""
+    keys = {
+        "gemini": os.getenv("GEMINI_API_KEY"),
+        "groq": os.getenv("GROQ_API_KEY"),
+        "claude": os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_PROFILE"),
+    }
+    return [name for name, key in keys.items() if key]
+
+
+def provider() -> Optional[str]:
+    """The first service tried."""
+    return next(iter(providers()), None)
 
 
 def enabled() -> bool:
-    return provider() is not None
+    return bool(providers())
 
 
 def image_type(data: bytes) -> Optional[str]:
@@ -86,9 +101,53 @@ def image_type(data: bytes) -> Optional[str]:
 
 
 def classify_photo(data: bytes, media_type: str) -> RipenessResult:
-    if provider() == "gemini":
-        return classify_with_gemini(data, media_type)
-    return classify_with_claude(data, media_type)
+    """Ask each service in turn until one gives a stage."""
+    error = RipenessError("no service")
+    for name in providers():
+        try:
+            return CLASSIFIERS[name](data, media_type)
+        except RipenessError as e:
+            error = e
+    raise error
+
+
+# Groq's OpenAI-style JSON mode needs the shape spelled out in the prompt.
+JSON_SHAPE = """
+Reply with only a JSON object like {"stage": "khalal", "confidence": "medium", "mixed": false}.
+stage is one of kimri, khalal, rutab, tamr, not_dates, unclear. confidence is low, medium or high."""
+
+
+def classify_with_groq(data: bytes, media_type: str) -> RipenessResult:
+    model = os.getenv("GROQ_MODEL") or GROQ_DEFAULT_MODEL
+    image = f"data:{media_type};base64," + base64.standard_b64encode(data).decode("ascii")
+    body = {
+        "model": model,
+        "temperature": 0,
+        "max_completion_tokens": 2048,
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "user", "content": [
+            {"type": "text", "text": PROMPT + JSON_SHAPE},
+            {"type": "image_url", "image_url": {"url": image}},
+        ]}],
+    }
+    try:
+        r = httpx.post(GROQ_URL, json=body, timeout=GROQ_TIMEOUT_S,
+                       headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
+    except httpx.HTTPError as e:
+        log.error("Groq API not reachable: %s", type(e).__name__)
+        raise RipenessError("connection") from e
+    if r.status_code != 200:
+        # 429 = free quota used up; 401 = bad key; 404 or 400 = model name changed.
+        log.error("Groq API error %s for model %s: %s", r.status_code, model, r.text[:300])
+        raise RipenessError("api error")
+    try:
+        text = r.json()["choices"][0]["message"]["content"] or ""
+        # Some open models think aloud first; the answer is the last {...} in the text.
+        found = re.findall(r"\{[^{}]*\}", text)
+        return RipenessResult.model_validate_json(found[-1])
+    except (KeyError, IndexError, TypeError, ValueError, ValidationError) as e:
+        log.error("Groq gave no usable result: %s: %s", type(e).__name__, r.text[:300])
+        raise RipenessError("bad response") from e
 
 
 # Gemini's JSON schema format (an OpenAPI subset), matching RipenessResult.
@@ -179,3 +238,10 @@ def classify_with_claude(data: bytes, media_type: str) -> RipenessResult:
     if response.stop_reason != "end_turn" or response.parsed_output is None:
         raise RipenessError(f"no result: {response.stop_reason}")
     return response.parsed_output
+
+
+CLASSIFIERS = {
+    "gemini": classify_with_gemini,
+    "groq": classify_with_groq,
+    "claude": classify_with_claude,
+}

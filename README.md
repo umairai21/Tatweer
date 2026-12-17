@@ -89,9 +89,10 @@ The team password is `ADMIN_PASSWORD` in `backend/.env`. Restart the API after c
 Without this, the Dates page shows only the colour guide. To check photos you need one AI key:
 
 - **Google Gemini (free):** sign in at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) with a Google account and click **Create API key**. No card needed. The free tier has daily limits, and Google may use what you send to improve its products.
+- **Groq (free):** sign in at [console.groq.com/keys](https://console.groq.com/keys) and click **Create API Key**. No card needed. Good as a second key, because the app tries it when Gemini is busy.
 - **Anthropic Claude (paid):** a key from [platform.claude.com](https://platform.claude.com). Each photo is billed to that account.
 
-In `backend/.env`, remove the `#` before `GEMINI_API_KEY=` (or `ANTHROPIC_API_KEY=`), add your key after the `=`, and restart the API. If both are set, Gemini is used. Never commit the key.
+In `backend/.env`, remove the `#` before `GEMINI_API_KEY=` (and/or `GROQ_API_KEY=` or `ANTHROPIC_API_KEY=`), add your key after the `=`, and restart the API. With several keys, the app tries Gemini, then Groq, then Claude until one answers. Never commit the key.
 
 ### Next time
 
@@ -159,7 +160,7 @@ GitHub runs the same checks on every pull request, on SQLite and Postgres.
 | POST | `/api/farms/{token}/logs` | "Done": litres or minutes actually applied |
 | POST / GET | `/api/farms/{token}/pickups` | Ask for frond pickup / list requests |
 | POST | `/api/farms/{token}/pickups/{id}/cancel` | Cancel an open request |
-| POST | `/api/farms/{token}/ripeness` | Check a date photo (needs `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`) |
+| POST | `/api/farms/{token}/ripeness` | Check a date photo (needs `GEMINI_API_KEY`, `GROQ_API_KEY` or `ANTHROPIC_API_KEY`) |
 | GET | `/api/ripeness/status` | Whether the photo check is turned on |
 | GET / PATCH | `/api/admin/pickups` | Team: list requests / confirm, collect or cancel (`/{id}`) |
 | POST / GET | `/api/farms/{token}/readings` | Weekly salinity reading / history + warning |
@@ -185,7 +186,8 @@ Do these in order. Each takes about 5 minutes.
    - `DATABASE_URL`: the Supabase string from step 1
    - `ADMIN_PASSWORD`: at least 12 characters, or the team page stays off. Share it with the team only
    - `GEMINI_API_KEY`: optional, free, turns on the photo ripeness check (see above for how to get one)
-   - `ANTHROPIC_API_KEY`: optional, paid alternative to Gemini. Leave empty if you use Gemini.
+   - `GROQ_API_KEY`: optional, free, tried when Gemini is busy
+   - `ANTHROPIC_API_KEY`: optional, paid, tried last. Leave empty if you don't have one.
    - `FRONTEND_ORIGINS`: your Vercel URL from step 3 (you can update it after step 3)
 4. When it's live, open `https://<your-api>.onrender.com/api/health`. It should show `{"ok":true}`.
    Note: on the free plan the API sleeps after 15 minutes idle, and the first request then takes about 50 seconds. Open the link yourself a minute before a demo or tester session.
@@ -224,7 +226,7 @@ CODEV - Alpha
 
 - **Claude Code (Anthropic):** helped write, test and review the code and documentation.
 
-In the app, AI is used only for the optional date photo check (Google Gemini or Anthropic Claude), which picks a ripeness stage from a fixed list. The water advice uses no AI: it comes from the fixed formulas in [docs/FORMULAS.md](docs/FORMULAS.md).
+In the app, AI is used only for the optional date photo check (Google Gemini, Groq or Anthropic Claude), which picks a ripeness stage from a fixed list. The water advice uses no AI: it comes from the fixed formulas in [docs/FORMULAS.md](docs/FORMULAS.md).
 
 ## Licence
 

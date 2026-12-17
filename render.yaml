@@ -22,7 +22,9 @@ services:
         sync: false
       - key: GEMINI_API_KEY      # optional, free tier: turns on the photo ripeness check
         sync: false
-      - key: ANTHROPIC_API_KEY   # optional, paid: used for photos only if GEMINI_API_KEY is empty
+      - key: GROQ_API_KEY        # optional, free tier: photo check, tried if Gemini fails
+        sync: false
+      - key: ANTHROPIC_API_KEY   # optional, paid: photo check, tried last
         sync: false
       - key: FRONTEND_ORIGINS    # e.g. https://liwa-farm.vercel.app
         sync: false
