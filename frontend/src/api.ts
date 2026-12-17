@@ -91,6 +91,30 @@ export interface AdminFarmRow {
 
 // Long enough for the free API server to wake up (about 50 seconds).
 const TIMEOUT_MS = 70_000;
+export type LoadSize = "small" | "medium" | "large";
+
+export interface Pickup {
+  id: number;
+  preferred_date: string;
+  scheduled_date: string | null;
+  load_size: LoadSize;
+  note: string | null;
+  status: "requested" | "scheduled" | "collected" | "cancelled";
+}
+
+export interface AdminPickup extends Pickup {
+  farm_name: string;
+  contact_name: string;
+  phone: string;
+  lat: number;
+  lon: number;
+}
+
+export interface Ripeness {
+  stage: string;
+  confidence: "low" | "medium" | "high";
+  mixed: boolean;
+}
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -104,7 +128,8 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     res = await fetch(API_URL + path, {
       ...init,
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
+      // For file uploads the browser must set its own Content-Type.
+      headers: { ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...(init.headers ?? {}) },
     });
   } catch {
     throw new ApiError(0, "network");
@@ -133,6 +158,19 @@ export const api = {
   addReading: (t: string, body: { ec_well: number; ec_ro?: number | null; ec_brine?: number | null }) =>
     req<Reading>(`/api/farms/${t}/readings`, json(body)),
   results: (t: string) => req<Results>(`/api/farms/${t}/results`),
+  pickups: (t: string) => req<Pickup[]>(`/api/farms/${t}/pickups`),
+  bookPickup: (t: string, body: { preferred_date: string; load_size: LoadSize; phone: string; note: string | null }) =>
+    req<Pickup>(`/api/farms/${t}/pickups`, json(body)),
+  cancelPickup: (t: string, id: number) => req<Pickup>(`/api/farms/${t}/pickups/${id}/cancel`, { method: "POST" }),
+  ripenessStatus: () => req<{ photo_enabled: boolean }>("/api/ripeness/status"),
+  checkRipeness: (t: string, photo: Blob) => {
+    const body = new FormData();
+    body.append("photo", photo, "dates.jpg");
+    return req<Ripeness>(`/api/farms/${t}/ripeness`, { method: "POST", body });
+  },
+  adminPickups: (pw: string) => req<AdminPickup[]>("/api/admin/pickups", admin(pw)),
+  updatePickup: (pw: string, id: number, body: { status: string; scheduled_date: string | null }) =>
+    req<AdminPickup>(`/api/admin/pickups/${id}`, { ...admin(pw), method: "PATCH", body: JSON.stringify(body) }),
   adminFarms: (pw: string) => req<AdminFarmRow[]>("/api/admin/farms", admin(pw)),
   adminCsv: async (pw: string, anonymize: boolean) =>
     (await send(`/api/admin/export.csv?anonymize=${anonymize}`, admin(pw))).blob(),

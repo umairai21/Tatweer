@@ -7,10 +7,12 @@ from datetime import date, timedelta
 from sqlmodel import Session, select
 
 from . import settings
-from .models import DEMO_TOKEN, AdviceDaily, Consent, Farm, Log, Reading, WeatherDaily
+from .models import (
+    DEMO_TOKEN, AdviceDaily, Consent, Farm, Log, Pickup, Reading, RipenessCheck, WeatherDaily,
+)
 
 # Change this whenever the privacy notice or the consent wording changes.
-CONSENT_VERSION = "2026-12-17"
+CONSENT_VERSION = "2026-12-17.2"
 
 # Every table that holds rows for one farm. Add new farm tables here.
 FARM_TABLES = {
@@ -19,6 +21,8 @@ FARM_TABLES = {
     "advice": AdviceDaily,
     "water_logs": Log,
     "salt_readings": Reading,
+    "frond_pickups": Pickup,
+    "ripeness_checks": RipenessCheck,
 }
 
 

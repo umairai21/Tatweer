@@ -4,3 +4,5 @@ sqlmodel==0.0.50
 psycopg[binary]==3.3.10
 httpx==0.29.0
 python-dotenv==1.2.4
+python-multipart==0.0.34
+anthropic==2.21.0

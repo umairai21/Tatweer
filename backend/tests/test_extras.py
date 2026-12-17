@@ -1,0 +1,140 @@
+"""Frond pickups and the photo ripeness check (the Claude call is faked)."""
+
+from datetime import timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from app import main, ripeness, security, seed, settings
+from tests.test_api import ADMIN, DAY0, env, make_farm  # noqa: F401  (env is a fixture)
+
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 50
+BOOKING = {"preferred_date": DAY0.isoformat(), "load_size": "medium", "phone": "+971 50 123 4567"}
+
+
+def book(env, token, **over):
+    return env.client.post(f"/api/farms/{token}/pickups", json={**BOOKING, **over})
+
+
+def test_pickup_full_flow(env):
+    token = make_farm(env)
+    r = book(env, token, note="near the gate")
+    assert r.status_code == 201 and r.json()["status"] == "requested"
+    assert "phone" not in r.json()                       # not exposed on the farm link
+    assert book(env, token).status_code == 409           # one open pickup at a time
+
+    row = env.client.get("/api/admin/pickups", headers=ADMIN).json()[0]
+    assert row["phone"] == BOOKING["phone"] and row["farm_name"] == "Al Nakheel Farm"
+    url = f"/api/admin/pickups/{row['id']}"
+    assert env.client.patch(url, headers=ADMIN, json={"status": "scheduled"}).status_code == 422
+    day = (DAY0 + timedelta(days=2)).isoformat()
+    env.client.patch(url, headers=ADMIN, json={"status": "scheduled", "scheduled_date": day})
+    mine = env.client.get(f"/api/farms/{token}/pickups").json()[0]
+    assert mine["status"] == "scheduled" and mine["scheduled_date"] == day
+
+    assert env.client.patch(url, headers=ADMIN, json={"status": "collected"}).status_code == 200
+    assert env.client.patch(url, headers=ADMIN, json={"status": "cancelled"}).status_code == 409
+    assert book(env, token).status_code == 201           # can book again
+
+
+def test_pickup_cancel_only_own(env):
+    a, b = make_farm(env), make_farm(env)
+    pid = book(env, a).json()["id"]
+    assert env.client.post(f"/api/farms/{b}/pickups/{pid}/cancel").status_code == 404
+    assert env.client.post(f"/api/farms/{a}/pickups/{pid}/cancel").json()["status"] == "cancelled"
+    assert env.client.post(f"/api/farms/{a}/pickups/{pid}/cancel").status_code == 409
+
+
+@pytest.mark.parametrize("over", [
+    {"preferred_date": (DAY0 - timedelta(days=1)).isoformat()},
+    {"preferred_date": (DAY0 + timedelta(days=61)).isoformat()},
+    {"load_size": "huge"},
+    {"phone": "call me"},
+])
+def test_pickup_rejects_bad_input(env, over):
+    assert book(env, make_farm(env), **over).status_code == 422
+
+
+def test_admin_pickups_need_password(env):
+    assert env.client.get("/api/admin/pickups").status_code == 401
+    assert env.client.patch("/api/admin/pickups/1", json={"status": "collected"}).status_code == 401
+
+
+def photo(env, token, data=JPEG):
+    return env.client.post(f"/api/farms/{token}/ripeness", files={"photo": ("d.jpg", data, "image/jpeg")})
+
+
+@pytest.fixture
+def ai(env, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    state = SimpleNamespace(calls=[], fail=False)
+
+    def fake(data, media_type):
+        state.calls.append(media_type)
+        if state.fail:
+            raise ripeness.RipenessError("down")
+        return ripeness.RipenessResult(stage="rutab", confidence="high", mixed=True)
+
+    main.app.dependency_overrides[main.get_classifier] = lambda: fake
+    return state
+
+
+def test_photo_check(env, ai):
+    r = photo(env, make_farm(env))
+    assert r.json() == {"stage": "rutab", "confidence": "high", "mixed": True}
+    assert ai.calls == ["image/jpeg"]
+
+
+def test_photo_check_off_without_key(env, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_PROFILE", raising=False)
+    assert env.client.get("/api/ripeness/status").json() == {"photo_enabled": False}
+    assert photo(env, make_farm(env)).status_code == 503
+
+
+def test_photo_rejects_bad_files(env, ai):
+    token = make_farm(env)
+    assert photo(env, token, b"not an image").status_code == 415
+    assert photo(env, token, JPEG + b"0" * ripeness.MAX_PHOTO_BYTES).status_code == 413
+    assert ai.calls == []
+
+
+def test_photo_daily_limits_count_failures(env, ai, monkeypatch):
+    monkeypatch.setattr(settings, "RIPENESS_DAILY_PER_FARM", 2)
+    monkeypatch.setattr(settings, "RIPENESS_DAILY_TOTAL", 3)
+    a, b = make_farm(env), make_farm(env)
+    ai.fail = True
+    assert photo(env, a).status_code == 502
+    ai.fail = False
+    assert photo(env, a).status_code == 200
+    assert photo(env, a).status_code == 429              # farm limit
+    assert photo(env, b).status_code == 200
+    assert photo(env, b).status_code == 429              # total limit
+    env.today = DAY0 + timedelta(days=1)
+    assert photo(env, a).status_code == 200
+
+
+def test_normal_photo_passes_the_request_size_limit(env, ai):
+    big = JPEG + b"0" * (500 * 1024)                     # a shrunk phone photo is about this size
+    assert photo(env, make_farm(env), big).status_code == 200
+    # Only the photo route gets the larger limit.
+    r = env.client.post("/api/farms", content=b"x" * (security.MAX_BODY_BYTES + 1))
+    assert r.status_code == 413
+
+
+def test_demo_farm_cannot_ask_for_pickup(env, monkeypatch):
+    monkeypatch.setattr(seed, "uae_today", lambda: DAY0)
+    token = seed.seed()
+    assert book(env, token).status_code == 403
+    assert env.client.get("/api/admin/pickups", headers=ADMIN).json() == []
+
+
+def test_pickups_and_photo_checks_are_exported_and_deleted(env, ai):
+    token = make_farm(env)
+    book(env, token)
+    photo(env, token)
+    data = env.client.get(f"/api/farms/{token}/export").json()
+    assert data["frond_pickups"][0]["load_size"] == "medium"
+    assert data["ripeness_checks"][0]["stage"] == "rutab"
+    assert env.client.delete(f"/api/farms/{token}").status_code == 204
+    assert env.client.get("/api/admin/pickups", headers=ADMIN).json() == []

@@ -84,6 +84,12 @@ Go to **http://localhost:5173**.
 
 The team password is `ADMIN_PASSWORD` in `backend/.env`. Restart the API after changing it.
 
+### Optional: turn on the photo ripeness check
+
+Without this, the Dates page shows only the colour guide. To check photos you need a Claude API key from [platform.claude.com](https://platform.claude.com). Each photo is billed to that account.
+
+In `backend/.env`, remove the `#` before `ANTHROPIC_API_KEY=`, add your key after the `=`, and restart the API. Never commit the key.
+
 ### Next time
 
 Press `Ctrl+C` in each terminal to stop. To start again, you only need the last command from each part:
@@ -148,6 +154,11 @@ GitHub runs the same checks on every pull request, on SQLite and Postgres.
 | GET | `/api/farms/{token}/export` | Copy of everything stored about the farm |
 | GET | `/api/farms/{token}/today` | Today's advice |
 | POST | `/api/farms/{token}/logs` | "Done": litres or minutes actually applied |
+| POST / GET | `/api/farms/{token}/pickups` | Ask for frond pickup / list requests |
+| POST | `/api/farms/{token}/pickups/{id}/cancel` | Cancel an open request |
+| POST | `/api/farms/{token}/ripeness` | Check a date photo (needs `ANTHROPIC_API_KEY`) |
+| GET | `/api/ripeness/status` | Whether the photo check is turned on |
+| GET / PATCH | `/api/admin/pickups` | Team: list requests / confirm, collect or cancel (`/{id}`) |
 | POST / GET | `/api/farms/{token}/readings` | Weekly salinity reading / history + warning |
 | GET | `/api/farms/{token}/results` | Litres saved, days logged, RO hours, brine avoided |
 | GET | `/api/admin/farms` | Team list (header `X-Admin-Password`) |
@@ -170,6 +181,7 @@ Do these in order. Each takes about 5 minutes.
 3. Fill in the env vars:
    - `DATABASE_URL`: the Supabase string from step 1
    - `ADMIN_PASSWORD`: at least 12 characters, or the team page stays off. Share it with the team only
+   - `ANTHROPIC_API_KEY`: optional, turns on the photo ripeness check (billed per photo). Set a spending limit on the account.
    - `FRONTEND_ORIGINS`: your Vercel URL from step 3 (you can update it after step 3)
 4. When it's live, open `https://<your-api>.onrender.com/api/health`. It should show `{"ok":true}`.
    Note: on the free plan the API sleeps after 15 minutes idle, and the first request then takes about 50 seconds. Open the link yourself a minute before a demo or tester session.

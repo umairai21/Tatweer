@@ -10,20 +10,21 @@ from __future__ import annotations
 
 import secrets
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
-from . import privacy, services, settings
+from . import privacy, ripeness, services, settings
 from .advice.formulas import baseline_litres_from_minutes
 from .db import engine, get_session, init_db
-from .models import DEMO_TOKEN, Consent, Farm, Log, Reading
+from .models import DEMO_TOKEN, Consent, Farm, Log, Pickup, Reading, RipenessCheck
 from .schemas import (
-    MAX_LITRES_PER_PALM, AdminFarmRow, FarmContact, FarmCreate, FarmOut, LogIn, LogOut,
-    PumpCost, ReadingIn, ReadingOut, ReadingsOut, ResultsOut, TodayOut,
+    MAX_LITRES_PER_PALM, AdminFarmRow, AdminPickupOut, AdminPickupUpdate, FarmContact, FarmCreate,
+    FarmOut, LogIn, LogOut, PickupIn, PickupOut, PumpCost, ReadingIn, ReadingOut, ReadingsOut,
+    ResultsOut, RipenessOut, RipenessStatus, TodayOut,
 )
 from .security import ProtectionMiddleware, client_ip, limiter, log
 from .weather import fetch_daily_shared, uae_today
@@ -60,6 +61,10 @@ def get_today() -> date:
 
 def get_fetcher():
     return fetch_daily_shared
+
+
+def get_classifier():
+    return ripeness.classify_photo
 
 
 def get_farm(token: str, s: Session = Depends(get_session)) -> Farm:
@@ -265,6 +270,88 @@ def results(farm: Farm = Depends(get_farm), s: Session = Depends(get_session),
     )
 
 
+# ---- Palm frond pickup ------------------------------------------------------------------
+
+OPEN_PICKUP = ("requested", "scheduled")
+PICKUP_MAX_DAYS_AHEAD = 60
+
+
+def _pickup_out(p: Pickup) -> PickupOut:
+    return PickupOut.model_validate(p, from_attributes=True)
+
+
+@app.get("/api/farms/{token}/pickups", response_model=list[PickupOut])
+def list_pickups(farm: Farm = Depends(get_farm), s: Session = Depends(get_session)):
+    rows = s.exec(select(Pickup).where(Pickup.farm_id == farm.id).order_by(col(Pickup.id).desc())).all()
+    return [_pickup_out(p) for p in rows]
+
+
+@app.post("/api/farms/{token}/pickups", response_model=PickupOut, status_code=201)
+def book_pickup(body: PickupIn, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session),
+                today: date = Depends(get_today)):
+    if not today <= body.preferred_date <= today + timedelta(days=PICKUP_MAX_DAYS_AHEAD):
+        raise HTTPException(422, f"date must be within the next {PICKUP_MAX_DAYS_AHEAD} days")
+    if s.exec(select(Pickup).where(Pickup.farm_id == farm.id, col(Pickup.status).in_(OPEN_PICKUP))).first():
+        raise HTTPException(409, "this farm already has an open pickup")
+    row = Pickup(farm_id=farm.id, **body.model_dump())
+    s.add(row)
+    s.commit()
+    s.refresh(row)
+    return _pickup_out(row)
+
+
+@app.post("/api/farms/{token}/pickups/{pickup_id}/cancel", response_model=PickupOut)
+def cancel_pickup(pickup_id: int, farm: Farm = Depends(get_own_farm), s: Session = Depends(get_session)):
+    row = s.get(Pickup, pickup_id)
+    if not row or row.farm_id != farm.id:
+        raise HTTPException(404, "pickup not found")
+    if row.status not in OPEN_PICKUP:
+        raise HTTPException(409, "this pickup is already closed")
+    row.status = "cancelled"
+    s.add(row)
+    s.commit()
+    s.refresh(row)
+    return _pickup_out(row)
+
+
+# ---- Date ripeness -------------------------------------------------------------------------
+
+@app.get("/api/ripeness/status", response_model=RipenessStatus)
+def ripeness_status():
+    return RipenessStatus(photo_enabled=ripeness.enabled())
+
+
+@app.post("/api/farms/{token}/ripeness", response_model=RipenessOut)
+def check_ripeness(photo: UploadFile = File(), farm: Farm = Depends(get_farm),
+                   s: Session = Depends(get_session), today: date = Depends(get_today),
+                   classify=Depends(get_classifier)):
+    if not ripeness.enabled():
+        raise HTTPException(503, "photo check is not set up")
+    data = photo.file.read(ripeness.MAX_PHOTO_BYTES + 1)
+    if len(data) > ripeness.MAX_PHOTO_BYTES:
+        raise HTTPException(413, "photo is too large")
+    media_type = ripeness.image_type(data)
+    if media_type is None:
+        raise HTTPException(415, "photo must be JPEG, PNG or WebP")
+
+    count = select(func.count()).select_from(RipenessCheck).where(RipenessCheck.date == today)
+    if (s.exec(count.where(RipenessCheck.farm_id == farm.id)).one() >= settings.RIPENESS_DAILY_PER_FARM
+            or s.exec(count).one() >= settings.RIPENESS_DAILY_TOTAL):
+        raise HTTPException(429, "daily photo limit reached")
+    # Saved before the call, so parallel and failed attempts also use up the limit.
+    row = RipenessCheck(farm_id=farm.id, date=today, stage="failed")
+    s.add(row)
+    s.commit()
+    try:
+        result = classify(data, media_type)
+    except ripeness.RipenessError:
+        raise HTTPException(502, "photo check failed, try again")
+    row.stage, row.confidence = result.stage, result.confidence
+    s.add(row)
+    s.commit()
+    return RipenessOut(stage=result.stage, confidence=result.confidence, mixed=result.mixed)
+
+
 # ---- Team / admin ---------------------------------------------------------------------------
 
 @app.get("/api/admin/farms", response_model=list[AdminFarmRow], dependencies=[Depends(require_admin)])
@@ -289,3 +376,32 @@ def admin_export(anonymize: bool = True, s: Session = Depends(get_session),
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="liwa-farms-{today}.csv"'},
     )
+
+
+def _admin_pickup(p: Pickup, farm: Farm) -> AdminPickupOut:
+    return AdminPickupOut(**_pickup_out(p).model_dump(), farm_name=farm.farm_name,
+                          contact_name=farm.contact_name, phone=p.phone, lat=farm.lat, lon=farm.lon)
+
+
+@app.get("/api/admin/pickups", response_model=list[AdminPickupOut], dependencies=[Depends(require_admin)])
+def admin_pickups(s: Session = Depends(get_session)):
+    rows = s.exec(select(Pickup, Farm).join(Farm, col(Farm.id) == col(Pickup.farm_id))
+                  .order_by(col(Pickup.id).desc())).all()
+    return [_admin_pickup(p, farm) for p, farm in rows]
+
+
+@app.patch("/api/admin/pickups/{pickup_id}", response_model=AdminPickupOut,
+           dependencies=[Depends(require_admin)])
+def admin_update_pickup(pickup_id: int, body: AdminPickupUpdate, s: Session = Depends(get_session)):
+    row = s.get(Pickup, pickup_id)
+    if not row:
+        raise HTTPException(404, "pickup not found")
+    if row.status not in OPEN_PICKUP:
+        raise HTTPException(409, "this pickup is already closed")
+    row.status = body.status
+    if body.status == "scheduled":
+        row.scheduled_date = body.scheduled_date
+    s.add(row)
+    s.commit()
+    s.refresh(row)
+    return _admin_pickup(row, s.get(Farm, row.farm_id))

@@ -159,3 +159,56 @@ class AdminFarmRow(BaseModel):
     litres_saved_total: float
     latest_ec_well: Optional[float]
     ec_warning: bool
+
+
+# ---- Frond pickup ----------------------------------------------------------------
+
+LoadSize = Literal["small", "medium", "large"]
+
+
+class PickupIn(BaseModel):
+    preferred_date: dt.date
+    load_size: LoadSize
+    phone: str = Field(pattern=r"^\+?[0-9][0-9 \-]{5,18}[0-9]$")
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class PickupOut(BaseModel):
+    # No phone here: anyone with the farm link can read this.
+    id: int
+    preferred_date: dt.date
+    scheduled_date: Optional[dt.date]
+    load_size: str
+    note: Optional[str]
+    status: str
+
+
+class AdminPickupOut(PickupOut):
+    farm_name: str
+    contact_name: str
+    phone: str
+    lat: float
+    lon: float
+
+
+class AdminPickupUpdate(BaseModel):
+    status: Literal["scheduled", "collected", "cancelled"]
+    scheduled_date: Optional[dt.date] = None
+
+    @model_validator(mode="after")
+    def _date(self):
+        if self.status == "scheduled" and self.scheduled_date is None:
+            raise ValueError("scheduled_date is required when scheduling")
+        return self
+
+
+# ---- Ripeness ----------------------------------------------------------------------
+
+class RipenessStatus(BaseModel):
+    photo_enabled: bool
+
+
+class RipenessOut(BaseModel):
+    stage: str
+    confidence: str
+    mixed: bool

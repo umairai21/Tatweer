@@ -37,3 +37,6 @@ FRONTEND_ORIGINS = [
     for o in os.getenv("FRONTEND_ORIGINS", "http://localhost:5173").split(",")
     if o.strip()
 ]
+# Photo ripeness checks cost money per call, so they are capped per UAE day.
+RIPENESS_DAILY_PER_FARM = int(os.getenv("RIPENESS_DAILY_PER_FARM", "10"))
+RIPENESS_DAILY_TOTAL = int(os.getenv("RIPENESS_DAILY_TOTAL", "100"))

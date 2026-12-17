@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ApiError, api, type AdminFarmRow } from "../api";
 import { BigButton, Card, Field, Note, Tick, errorText, inputCls, saveFile } from "../components/ui";
+import TeamPickups from "../components/TeamPickups";
 import { fmt } from "../i18n";
 
 const KEY = "adminPw";
@@ -83,6 +84,8 @@ export default function Team() {
               {t("team.sign_out")}
             </BigButton>
           </Card>
+
+          <TeamPickups pw={pw} />
 
           {rows.length === 0 ? (
             <p className="text-stone-600">{t("team.no_farms")}</p>

@@ -176,14 +176,18 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   return { data, error, loading, reload, setData };
 }
 
+/** Convert Arabic-Indic and Persian digits, which phone keyboards often type, to 0-9. */
+export function asciiDigits(v: string): string {
+  return v
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
 /** Parse a number input; empty string -> null. Accepts Arabic-Indic and Persian
  * digits and separators, which phone keyboards often type. A comma before groups
  * of three digits separates thousands ("1,000"); any other comma is a decimal ("4,5"). */
 export function num(v: string): number | null {
-  const s = v
-    .trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+  const s = asciiDigits(v.trim())
     .replace(/٫/g, ".")
     .replace(/[٬،]/g, ",");
   if (s === "") return null;

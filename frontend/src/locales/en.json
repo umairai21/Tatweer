@@ -9,7 +9,9 @@
     "results": "Results",
     "switch_language": "العربية",
     "privacy": "Privacy",
-    "my_data": "My data"
+    "my_data": "My data",
+    "dates": "Dates",
+    "pickup": "Pickup"
   },
   "common": {
     "save": "Save",
@@ -73,7 +75,11 @@
     "location_default": "Set to central Liwa. Change it if your farm is somewhere else.",
     "unusual_confirm": "Yes, each palm gets {{n}} litres a day.",
     "consent_transfer": "I agree that this data is kept on servers outside the UAE.",
-    "read_privacy": "Read the privacy notice"
+    "read_privacy": "Read the privacy notice",
+    "go_today": "See today's water",
+    "map_open": "Choose on map",
+    "map_close": "Close map",
+    "map_hint": "Tap your farm on the map, or drag the green pin."
   },
   "today": {
     "title": "Today's water",
@@ -153,7 +159,77 @@
     "anonymize": "Replace names with codes (Farm A, Farm B)",
     "open": "Open",
     "no_farms": "No farms yet.",
-    "sign_out": "Sign out"
+    "sign_out": "Sign out",
+    "pickups": "Frond pickups",
+    "no_pickups": "No pickup requests.",
+    "schedule": "Confirm this day",
+    "collected": "Collected",
+    "open_map": "Open in maps"
+  },
+  "dates": {
+    "title": "Are my dates ripe?",
+    "intro": "Take a clear, close photo of one bunch in daylight.",
+    "take_photo": "Take or choose a photo",
+    "checking": "Checking…",
+    "privacy": "The photo is sent to an AI service (Claude) to be checked. We do not keep it. Please leave people out of the photo.",
+    "photo_off": "Photo check is not turned on yet. Use the colour guide below.",
+    "bad_photo": "We can't open this photo. Try another one, or take a new one.",
+    "limit": "The photo limit for today is reached. Use the colour guide below.",
+    "failed": "The photo check did not work. Try again, or use the colour guide below.",
+    "not_dates": "We can't see any dates in this photo. Try again, closer to the bunch.",
+    "unclear": "The photo is not clear enough. Try again in daylight, closer to the bunch.",
+    "low_confidence": "We are not sure about this one. Compare it with the colour guide below.",
+    "mixed": "This bunch is uneven: some dates are at another stage.",
+    "guide": "Colour guide",
+    "disclaimer": "This is only a guide. Check a few dates by hand before you harvest.",
+    "stages": {
+      "kimri": {
+        "name": "Green and hard (Kimri)",
+        "advice": "Not ready. Leave them on the palm."
+      },
+      "khalal": {
+        "name": "Yellow or red, firm (Khalal)",
+        "advice": "Nearly ready. Some types, like Barhi, can be eaten now. Others need more time."
+      },
+      "rutab": {
+        "name": "Soft, turning brown (Rutab)",
+        "advice": "Ready to eat fresh. Pick soon and keep cool: soft dates spoil quickly."
+      },
+      "tamr": {
+        "name": "Brown and dry (Tamr)",
+        "advice": "Fully ripe. Ready to harvest and store in a dry place."
+      }
+    }
+  },
+  "pickup": {
+    "title": "Palm frond pickup",
+    "intro": "Ask for your cut palm fronds to be collected.",
+    "date": "Which day?",
+    "how_much": "How much?",
+    "size_short": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "size": {
+      "small": "Small: fits in a pickup truck",
+      "medium": "Medium: one small lorry",
+      "large": "Large: more than one lorry"
+    },
+    "phone_hint": "The team uses your name, phone and farm location to arrange the pickup.",
+    "note": "Note for the driver",
+    "book": "Ask for pickup",
+    "check_form": "Please check the date and phone number.",
+    "wait": "The team will contact you to confirm the day.",
+    "cancel": "Cancel pickup",
+    "cancel_confirm": "Cancel this pickup?",
+    "past": "Past pickups",
+    "status": {
+      "requested": "Request sent",
+      "scheduled": "Pickup confirmed",
+      "collected": "Collected",
+      "cancelled": "Cancelled"
+    }
   },
   "errors": {
     "required": "Please fill this in.",
@@ -190,11 +266,11 @@
     "who_title": "Who we are",
     "who": "Liwa Farm Assistant is run by team CODEV - Alpha, a Tatweer Hackathon project.",
     "what_title": "What we store",
-    "what": "Your name, phone (if you give it), farm name, farm details, pumping cost (if you give it), water logs and salt readings. Your location is rounded to about 1 km. We use no advertising or tracking.",
+    "what": "Your name, phone (if you give it), farm name, farm details, pumping cost (if you give it), water logs, salt readings, frond pickup requests and the ripeness stage of photos you check (not the photos). Your location is rounded to about 1 km. We use no advertising or tracking.",
     "why_title": "Why",
     "why": "To calculate your daily water advice and measure water savings. Hackathon results use codes such as Farm A, never your name or phone.",
     "where_title": "Where it goes",
-    "where": "Our hosting providers (Vercel, Render and Supabase) may keep the data on servers outside the UAE. The weather service Open-Meteo receives only the rounded location. If you share through WhatsApp, WhatsApp receives that message. We do not sell your data.",
+    "where": "Our hosting providers (Vercel, Render and Supabase) may keep the data on servers outside the UAE. The weather service Open-Meteo receives only the rounded location. Date photos go to Anthropic's AI service (Claude) to be checked, and we do not keep them. The map comes from OpenStreetMap, which sees the area you look at. If you share through WhatsApp, WhatsApp receives that message. We do not sell your data.",
     "how_long_title": "How long",
     "how_long": "Until you delete it. If you record nothing for 12 months, we delete it automatically.",
     "rights_title": "Your choices",

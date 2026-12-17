@@ -1,4 +1,4 @@
-import { Droplets, FlaskConical, Languages, Sprout, TrendingDown } from "lucide-react";
+import { Droplets, FlaskConical, Languages, Palmtree, Sprout, TrendingDown, Truck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useMatch } from "react-router-dom";
 
@@ -33,10 +33,12 @@ export default function Layout() {
       </main>
 
       {token && (
-        <nav className="fixed inset-x-0 bottom-0 mx-auto grid max-w-xl grid-cols-3 border-t border-stone-300 bg-white">
+        <nav className="fixed inset-x-0 bottom-0 mx-auto grid max-w-xl grid-cols-5 border-t border-stone-300 bg-white">
           <Tab to={`/f/${token}`} end icon={<Droplets className="h-7 w-7" />} label={t("nav.today")} />
           <Tab to={`/f/${token}/salinity`} icon={<FlaskConical className="h-7 w-7" />} label={t("nav.salinity")} />
           <Tab to={`/f/${token}/results`} icon={<TrendingDown className="h-7 w-7" />} label={t("nav.results")} />
+          <Tab to={`/f/${token}/dates`} icon={<Palmtree className="h-7 w-7" />} label={t("nav.dates")} />
+          <Tab to={`/f/${token}/pickup`} icon={<Truck className="h-7 w-7" />} label={t("nav.pickup")} />
         </nav>
       )}
     </div>
@@ -49,7 +51,7 @@ function Tab({ to, icon, label, end }: { to: string; icon: React.ReactNode; labe
       to={to}
       end={end}
       className={({ isActive }) =>
-        `flex flex-col items-center gap-1 py-3 text-base font-semibold ${
+        `flex flex-col items-center gap-1 py-3 text-sm font-semibold ${
           isActive ? "bg-green-50 text-green-800" : "text-stone-600"
         }`
       }

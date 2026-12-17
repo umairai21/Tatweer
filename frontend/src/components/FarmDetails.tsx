@@ -1,8 +1,11 @@
-import { Loader2, LocateFixed } from "lucide-react";
-import { useState } from "react";
+import { Loader2, LocateFixed, MapPin } from "lucide-react";
+import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FarmContact } from "../api";
-import { BigButton, Card, Field, Note, NumInput, inputCls, num } from "./ui";
+import { BigButton, Card, Field, Loading, Note, NumInput, inputCls, num } from "./ui";
+
+// The map library loads only when the farmer opens the map.
+const MapPicker = lazy(() => import("./MapPicker"));
 
 // Default location: central Liwa.
 const LIWA = { lat: "23.13", lon: "53.79" };
@@ -45,6 +48,8 @@ export default function FarmDetails({
 }) {
   const { t } = useTranslation();
   const [geo, setGeo] = useState<"idle" | "busy" | "ok" | "fail">("idle");
+  const [mapOpen, setMapOpen] = useState(false);
+  const [lat, lon] = [num(value.lat), num(value.lon)];
   const set = (k: keyof Details) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value });
   const isDefault = value.lat === LIWA.lat && value.lon === LIWA.lon;
 
@@ -83,6 +88,23 @@ export default function FarmDetails({
         </BigButton>
         {geo === "fail" && <Note kind="warn">{t("signup.location_failed")}</Note>}
         {geo === "ok" ? <Note>{t("signup.location_ok")}</Note> : isDefault && <Note>{t("signup.location_default")}</Note>}
+        <BigButton variant="secondary" onClick={() => setMapOpen(!mapOpen)} aria-expanded={mapOpen}>
+          <MapPin aria-hidden className="h-6 w-6" />
+          {mapOpen ? t("signup.map_close") : t("signup.map_open")}
+        </BigButton>
+        {mapOpen && (
+          <>
+            <p className="text-base text-stone-600">{t("signup.map_hint")}</p>
+            <Suspense fallback={<Loading />}>
+              <MapPicker
+                lat={lat !== null && Math.abs(lat) <= 85 ? lat : Number(LIWA.lat)}
+                lon={lon !== null && Math.abs(lon) <= 180 ? lon : Number(LIWA.lon)}
+                label={t("signup.location")}
+                onPick={(a, o) => onChange({ ...value, lat: a.toFixed(2), lon: o.toFixed(2) })}
+              />
+            </Suspense>
+          </>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("signup.lat")} error={errors.lat}>
             <NumInput value={value.lat} onChange={set("lat")} />

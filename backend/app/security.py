@@ -22,6 +22,9 @@ log = logging.getLogger("uvicorn.error")
 logging.getLogger("uvicorn.access").disabled = True
 
 MAX_BODY_BYTES = 16 * 1024
+# Date photos: the phone shrinks them to well under this (see ripeness.MAX_PHOTO_BYTES).
+MAX_PHOTO_BODY_BYTES = 5 * 1024 * 1024
+_PHOTO_PATH = re.compile(r"^/api/farms/[^/]+/ripeness$")
 BODY_TIMEOUT_S = 20
 MAX_TRACKED_KEYS = 10_000
 
@@ -75,16 +78,21 @@ def client_ip(scope) -> str:
     return scope["client"][0] if scope.get("client") else "unknown"
 
 
-async def read_body(receive) -> bytes | None:
+def body_limit(scope) -> int:
+    photo = scope["method"] == "POST" and _PHOTO_PATH.match(scope["path"])
+    return MAX_PHOTO_BODY_BYTES if photo else MAX_BODY_BYTES
+
+
+async def read_body(receive, max_bytes: int = MAX_BODY_BYTES) -> bytes | None:
     """Whole request body, or None when it is over the limit."""
-    body, more = b"", True
+    body, more = bytearray(), True
     while more:
         message = await receive()
         body += message.get("body", b"")
-        if len(body) > MAX_BODY_BYTES:
+        if len(body) > max_bytes:
             return None
         more = message.get("more_body", False)
-    return body
+    return bytes(body)
 
 
 class ProtectionMiddleware:
@@ -96,7 +104,7 @@ class ProtectionMiddleware:
             return await self.app(scope, receive, send)
 
         started, status, body = time.monotonic(), 0, None
-        line = f"{scope['method']} {_TOKEN.sub(r'\1***', scope['path'])}"
+        line = scope["method"] + " " + _TOKEN.sub(r"\1***", scope["path"])
 
         async def send_with_headers(message):
             nonlocal status
@@ -123,7 +131,7 @@ class ProtectionMiddleware:
             if wait:
                 return await refuse(429, "too many requests", {"Retry-After": str(wait)})
             try:
-                body = await asyncio.wait_for(read_body(receive), BODY_TIMEOUT_S)
+                body = await asyncio.wait_for(read_body(receive, body_limit(scope)), BODY_TIMEOUT_S)
             except asyncio.TimeoutError:
                 return await refuse(408, "request timed out")
             if body is None:

@@ -41,3 +41,11 @@ Where the brief was unclear, we chose the simplest option and wrote it down here
 37. **Savings in dirhams use the farmer's own pumping cost.** We have no sourced price for pumped groundwater, so we show no money until the farmer gives a cost.
 38. **Listen uses the phone's own voice.** It needs no service or key. If the phone has no voice for the language, the app says so.
 39. **WhatsApp opens with the message ready** and the farmer sends it. Automatic messages would need a business account and the farmer's consent.
+40. **Three features from the original out-of-scope list were added on the team's request:** frond pickup, the photo ripeness check, and the map at sign-up. None of them changes the water advice.
+41. **Frond pickup is a request, not a live booking.** It appears on the team page, where someone must confirm the day and arrange the transport. A farm can have one open request at a time, up to 60 days ahead.
+42. **The pickup phone number is shown only on the team page.** Anyone with a farm's link can open its pages, so the number isn't sent back there.
+43. **The photo check uses Claude (`claude-opus-5-5`) and only picks a stage from a fixed list.** The advice for each stage comes from the translation files. If Claude declines a photo, the API may retry it on another Claude model (`fallbacks`).
+44. **Photos aren't stored by our app.** The phone shrinks each photo first, which also removes hidden data such as GPS. The farmer is told it goes to an AI service.
+45. **Photo checks have daily limits** (10 per farm, 100 in total) because each one costs money. Failed attempts count too.
+46. **The colour guide always works,** even without an API key. The stage descriptions need review by a date expert.
+47. **The map uses OpenStreetMap,** which is free and needs no key. It loads only when opened. It shows roads and place names, not satellite images.

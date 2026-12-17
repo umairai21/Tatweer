@@ -106,3 +106,28 @@ class Reading(SQLModel, table=True):
     ec_well: float
     ec_ro: Optional[float] = None
     ec_brine: Optional[float] = None
+
+
+class Pickup(SQLModel, table=True):
+    """A farmer's request to have cut palm fronds collected."""
+    __tablename__ = "pickups"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    preferred_date: dt.date
+    scheduled_date: Optional[dt.date] = None   # set by the team
+    load_size: str                             # small | medium | large
+    phone: str
+    note: Optional[str] = None
+    status: str = "requested"                  # requested | scheduled | collected | cancelled
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RipenessCheck(SQLModel, table=True):
+    """Result of one photo check. The photo itself is never stored."""
+    __tablename__ = "ripeness_checks"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    farm_id: int = Field(foreign_key="farms.id", index=True)
+    date: dt.date = Field(index=True)
+    stage: str
+    confidence: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
