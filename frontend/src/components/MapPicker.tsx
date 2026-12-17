@@ -29,6 +29,9 @@ export default function MapPicker({ lat, lon, label, onPick }: Props) {
     const m = L.map(box.current!).setView([lat, lon], 11);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
+      // OpenStreetMap blocks tiles sent without a Referer, and the site sends none
+      // (vercel.json). "origin" sends only the site address, never the private farm link.
+      referrerPolicy: "origin",
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(m);
     const pin = L.marker([lat, lon], { draggable: true, icon: PIN, alt: label, title: label }).addTo(m);
