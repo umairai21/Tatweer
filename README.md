@@ -4,6 +4,8 @@ Daily, weather-based water advice for small date farms in Liwa (Al Dhafra, Abu D
 The aim is to **stop over-watering**: bring farms back to the safe, research-backed amount, step by step.
 Built for the Tatweer Hackathon Edition 2 (Environment track).
 
+**Live app:** not online yet. To run it on your computer, see [Quick start](#quick-start).
+
 ## Screenshots
 
 | Today (English) | Today (Arabic) | Salt check (Arabic) | Results |
@@ -189,3 +191,23 @@ Do these in order. Each takes about 5 minutes.
 - [docs/FORMULAS.md](docs/FORMULAS.md): every formula, its source, and every value still marked VERIFY
 - [docs/DECISIONS.md](docs/DECISIONS.md): choices we made where the brief was unclear
 - [docs/PRIVACY.md](docs/PRIVACY.md): personal data, security, and what to do before real farmers use it
+
+## Team
+
+CODEV - Alpha
+
+- Abdul Bari Mohammed Abdul Kaleem (team leader)
+- Umair Raizan
+- Sajid Ali
+- Sadi Alhayek
+- Keval Doshi
+
+## AI tools used
+
+- **Claude Code (Anthropic):** helped write, test and review the code and documentation.
+
+The app itself has no AI. Its water advice comes from the fixed formulas in [docs/FORMULAS.md](docs/FORMULAS.md).
+
+## Licence
+
+© 2026 CODEV - Alpha. All rights reserved.
