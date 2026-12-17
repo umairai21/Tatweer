@@ -5,9 +5,10 @@ may hard-code a number that changes the advice.
 Tags:
   VERIFY       value must be checked against FAO-56 / FAO-29 / ICBA (or other
                cited) sources by a human before we rely on it.
-  PLACEHOLDER  value was picked only so the app runs; there is no source yet.
-               The team MUST replace it and record the justification in
-               docs/FORMULAS.md.
+  SOURCED      value comes from the published source named beside it. Links are
+               in docs/FORMULAS.md.
+  ASSUMPTION   no single published value exists. Used only until the farmer
+               gives a reading.
   UI           display-only threshold; does not change any number we advise.
 
 Bump CONFIG_VERSION whenever any value below changes. It is stored on every
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-CONFIG_VERSION = "2026-12-16.1"
+CONFIG_VERSION = "2026-12-17.1"
 
 
 @dataclass(frozen=True)
@@ -27,28 +28,27 @@ class AdviceConfig:
 
     # ---- Step 1: daily water loss -----------------------------------------
     # Crop coefficient for mature date palm (unitless). Can be overridden per farm.
-    # VERIFY PLACEHOLDER: FAO-56 gives date palm Kc of about 0.9 to 1.0. A UAE field
-    # pilot (Al-Muaini et al., ICBA, 2014 data, Lulu cultivar) measured actual
-    # palm water use at less than half the FAO-56 guideline. That is one small
-    # study, so the team must pick and justify this value. 0.9 is the low end of
-    # the FAO-56 range and is only a starting point.
-    kc_default: float = 0.9
+    # SOURCED: FAO-56 Table 12, date palms, mid and end season. UAE trials on three
+    # varieties also found ETc = 0.95 * canopy cover * ET0 (Al-Muaini et al. 2019).
+    kc_default: float = 0.95
 
-    # Fraction of the palm's ground area (spacing x spacing) that is actually
-    # wetted/shaded (unitless, 0..1).
-    # VERIFY PLACEHOLDER: no source yet.
-    cover_factor: float = 0.5
+    # Fraction of the palm's ground area (spacing x spacing) shaded by its canopy
+    # (unitless, 0..1).
+    # SOURCED, rounded up: 10 commercial Abu Dhabi farms had a median use of 70 kL per
+    # palm per year, which is 0.44 at 8 x 8 m and Liwa ET0 (our calculation). Smaller
+    # trial palms measured 0.26 to 0.34, so this default avoids under-watering.
+    cover_factor: float = 0.45
 
     # Default palm spacing (metres, square grid). From the brief: 8 x 8.
     default_spacing_m: float = 8.0
 
     # ---- Step 2: leaching for salt ------------------------------------------
     # Soil salinity (ECe, dS/m) that date palm tolerates without yield loss.
-    # VERIFY: brief states "about 4 dS/m" (check FAO-29 salt tolerance tables).
+    # SOURCED: FAO-29 Table 4, date palm, 100% yield.
     ece_threshold_ds_m: float = 4.0
 
     # Salinity of applied water (dS/m) used when the farm has no reading yet.
-    # VERIFY PLACEHOLDER: no source yet; replace with a typical Liwa well value.
+    # ASSUMPTION: Liwa farm wells range from about 3 to 34 dS/m, so none is typical.
     default_ec_water_ds_m: float = 4.0
 
     # Upper clamp on the leaching requirement (unitless, 0..1), so bad EC inputs
@@ -64,11 +64,11 @@ class AdviceConfig:
 
     # ---- Step 3: RO blending ------------------------------------------------
     # Irrigation water salinity (dS/m) for full date yield; target of the blend.
-    # VERIFY: brief states "about 2.7 dS/m" (check FAO-29).
+    # SOURCED: FAO-29 Table 4, date palm, 100% yield.
     ec_target_ds_m: float = 2.7
 
     # RO product salinity (dS/m) used when the farmer has not measured it.
-    # VERIFY PLACEHOLDER: no source yet.
+    # ASSUMPTION: we found no measured value for farm RO units in the UAE.
     default_ec_ro_ds_m: float = 0.5
 
     # RO recovery: fraction of feed water that comes out as product (0..1).

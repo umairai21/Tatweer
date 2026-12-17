@@ -105,10 +105,12 @@ def test_unknown_token_404(env):
 def test_today_advice(env):
     token = make_farm(env)
     t = env.client.get(f"/api/farms/{token}/today").json()
-    # ET0 8, Kc 0.9, 64 m2, cover 0.5 -> 230.4 net; default EC 4 -> LR 0.25; drip 0.9
-    assert t["litres_per_palm"] == pytest.approx(341.3, abs=0.1)
-    assert t["minutes_per_palm"] == pytest.approx(42.7, abs=0.1)
-    assert t["farm_total_litres"] == pytest.approx(34133, abs=1)
+    # ET0 8, Kc 0.95, 64 m2, cover 0.45 -> 218.9 net; default EC 4 -> LR 0.25; drip 0.9
+    # -> need 324.3. Week 1 stays within 15% of the usual 400 -> 340.
+    assert t["need_litres_per_palm"] == pytest.approx(324.3, abs=0.1)
+    assert t["litres_per_palm"] == 340
+    assert t["minutes_per_palm"] == 42.5
+    assert t["farm_total_litres"] == 34000
     assert t["baseline_litres_per_palm"] == 400
     assert t["reasons"] == ["hotter", "windier"]
     assert "no_ec_reading" in t["notes"]
