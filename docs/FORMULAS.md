@@ -31,6 +31,8 @@ Units: ET in mm/day, volumes in litres per palm per day, EC in dS/m, flow in L/m
 | `brine_L = RO_L * (1 - r) / r` | `r` = RO recovery. |
 | `brine_avoided_L = (advised_L - RO_L) * (1 - r) / r` | Compared with running 100% RO. |
 
+**Unit capacity.** When the RO output is known, the farm's daily RO water can't exceed `ro_output_lph * ro_max_hours_per_day`. `limit_ro_share` finds the largest `f` that fits and adds the note `ro_limited`. Less RO water means saltier water and more leaching, so `f` is found by bisection.
+
 ## Step 4: safety rules
 
 1. If `need ≥ baseline`, advise `need` (note `above_baseline` if higher).
@@ -62,6 +64,7 @@ A day where the farmer used more than baseline counts as a negative saving.
 | `ec_target_ds_m` | 2.7 | dS/m | VERIFY | Brief, "about 2.7". Check FAO-29. |
 | `default_ec_ro_ds_m` | 0.5 | dS/m | VERIFY, PLACEHOLDER | Used when RO output not measured. No source yet. |
 | `ro_recovery` | 0.65 | – | VERIFY | Brief: 30–40% rejected as brine. |
+| `ro_max_hours_per_day` | 24 | h | – | Physical limit. Lower it if units need rest. |
 | `target_fraction_of_need` | 1.0 | – | VERIFY | Full need. |
 | `min_fraction_of_need` | 0.65 | – | VERIFY | Brief. Southern Iraq study: 45% of need gave ~30% less yield; 65–85% much safer. |
 | `max_weekly_cut_vs_baseline` | 0.15 | – | VERIFY | Brief. |

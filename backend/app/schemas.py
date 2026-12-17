@@ -5,35 +5,54 @@ from __future__ import annotations
 import datetime as dt
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 IrrigationType = Literal["drip", "bubbler", "flood"]
 
+# Anything above this is a typing mistake, not irrigation (litres per palm per day).
+MAX_LITRES_PER_PALM = 5_000
 
-class FarmCreate(BaseModel):
+
+class FarmContact(BaseModel):
+    """The details a farmer can correct later."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     farm_name: str = Field(min_length=1, max_length=100)
     contact_name: str = Field(min_length=1, max_length=100)
-    phone: Optional[str] = Field(default=None, max_length=30)
-    lat: float = Field(ge=-90, le=90)
-    lon: float = Field(ge=-180, le=180)
+    phone: Optional[str] = Field(default=None, pattern=r"^\+?[0-9 ()-]{6,30}$")
+    # Box around the UAE: the app's constants are only meant for farms here.
+    lat: float = Field(ge=22.5, le=26.5)
+    lon: float = Field(ge=51.0, le=56.6)
+
+    @field_validator("lat", "lon")
+    @classmethod
+    def _coarse(cls, v: float) -> float:
+        """About 1 km: enough for the weather grid, and we hold no exact position."""
+        return round(v, 2)
+
+
+class FarmCreate(FarmContact):
     palms: int = Field(ge=1, le=100_000)
     irrigation_type: IrrigationType
     flow_lpm: Optional[float] = Field(default=None, gt=0, le=1000)
-    spacing_m: float = Field(default=8.0, gt=0, le=30)
+    spacing_m: float = Field(default=8.0, ge=1, le=30)
     has_ro: bool = False
-    ro_output_lph: Optional[float] = Field(default=None, gt=0)
-    baseline_value: float = Field(gt=0)
+    ro_output_lph: Optional[float] = Field(default=None, gt=0, le=1_000_000)
+    baseline_value: float = Field(gt=0, le=MAX_LITRES_PER_PALM)
     baseline_unit: Literal["litres", "minutes"] = "litres"
     kc_override: Optional[float] = Field(default=None, gt=0, le=2)
     language: Literal["en", "ar"] = "en"
-    consent: bool
+    consent: bool             # store and use the farm data
+    consent_transfer: bool    # keep it on servers outside the UAE
 
     @model_validator(mode="after")
     def _check(self):
-        if not self.consent:
+        if not (self.consent and self.consent_transfer):
             raise ValueError("consent is required")
         if self.baseline_unit == "minutes" and not self.flow_lpm:
             raise ValueError("flow_lpm is required when the baseline is given in minutes")
+        if self.baseline_unit == "minutes" and self.baseline_value * self.flow_lpm > MAX_LITRES_PER_PALM:
+            raise ValueError("baseline is too high")
         return self
 
 
@@ -76,7 +95,7 @@ class TodayOut(BaseModel):
 
 
 class LogIn(BaseModel):
-    actual_litres_per_palm: Optional[float] = Field(default=None, ge=0, le=10_000)
+    actual_litres_per_palm: Optional[float] = Field(default=None, ge=0, le=MAX_LITRES_PER_PALM)
     actual_minutes_per_palm: Optional[float] = Field(default=None, ge=0, le=1_440)
     date: Optional[dt.date] = None
 

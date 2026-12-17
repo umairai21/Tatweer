@@ -1,9 +1,9 @@
-import { AlertTriangle, Download, Lock, Users } from "lucide-react";
+import { AlertTriangle, Download, Lock, LogOut, Users } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ApiError, api, type AdminFarmRow } from "../api";
-import { BigButton, Card, Field, Note, errorText, inputCls } from "../components/ui";
+import { BigButton, Card, Field, Note, Tick, errorText, inputCls, saveFile } from "../components/ui";
 import { fmt } from "../i18n";
 
 const KEY = "adminPw";
@@ -35,16 +35,16 @@ export default function Team() {
 
   async function exportCsv() {
     try {
-      const blob = await api.adminCsv(pw, anonymize);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `liwa-farms-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      saveFile(await api.adminCsv(pw, anonymize), `liwa-farms-${new Date().toLocaleDateString("en-CA")}.csv`);
     } catch (err) {
       setError(errorText(err, t));
     }
+  }
+
+  function signOut() {
+    sessionStorage.removeItem(KEY);
+    setPw("");
+    setRows(null);
   }
 
   return (
@@ -73,18 +73,14 @@ export default function Team() {
       {rows !== null && (
         <>
           <Card className="space-y-3">
-            <label className="flex items-center gap-3 text-lg">
-              <input
-                type="checkbox"
-                className="h-6 w-6 accent-green-700"
-                checked={anonymize}
-                onChange={(e) => setAnonymize(e.target.checked)}
-              />
-              {t("team.anonymize")}
-            </label>
+            <Tick checked={anonymize} onChange={setAnonymize}>{t("team.anonymize")}</Tick>
             <BigButton onClick={exportCsv}>
               <Download aria-hidden className="h-6 w-6" />
               {t("team.export")}
+            </BigButton>
+            <BigButton variant="secondary" onClick={signOut}>
+              <LogOut aria-hidden className="h-6 w-6" />
+              {t("team.sign_out")}
             </BigButton>
           </Card>
 
@@ -106,7 +102,7 @@ export default function Team() {
                   {rows.map((r) => (
                     <tr key={r.token} className="border-t border-stone-100">
                       <td className="px-3 py-2">
-                        <Link to={`/f/${r.token}`} className="font-semibold text-green-800 underline">
+                        <Link to={`/f/${r.token}`} className="font-semibold whitespace-nowrap text-green-800 underline">
                           {r.code}
                         </Link>
                         <span className="block text-sm text-stone-600">{r.farm_name}</span>

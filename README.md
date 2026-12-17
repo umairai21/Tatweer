@@ -4,6 +4,8 @@ Daily, weather-based water advice for small date farms in Liwa (Al Dhafra, Abu D
 The aim is to **stop over-watering**: bring farms back to the safe, research-backed amount, step by step.
 Built for the Tatweer Hackathon Edition 2 (Environment track).
 
+**Live app:** not online yet. To run it on your computer, see [Quick start](#quick-start).
+
 ## Screenshots
 
 | Today (English) | Today (Arabic) | Salt check (Arabic) | Results |
@@ -76,6 +78,7 @@ Go to **http://localhost:5173**.
 | Demo farm with 3 weeks of made-up history | http://localhost:5173/f/demo-liwa |
 | Demo farm in Arabic | http://localhost:5173/f/demo-liwa?lang=ar |
 | Register a farm | http://localhost:5173/signup |
+| Privacy notice | http://localhost:5173/privacy |
 | Team page (password: `change-me`) | http://localhost:5173/team |
 | API docs | http://localhost:8000/docs |
 
@@ -111,7 +114,7 @@ backend/app/            API, database, weather, demo seed
 backend/tests/          tests
 frontend/src/pages/     one file per screen
 frontend/src/locales/   English and Arabic text
-docs/                   formulas, decisions, screenshots
+docs/                   formulas, decisions, privacy, screenshots
 ```
 
 ## Run the tests
@@ -130,12 +133,17 @@ npm run build         # type-check and build
 npm run check:i18n    # English and Arabic have the same keys
 ```
 
+GitHub runs the same checks on every pull request, on SQLite and Postgres.
+
 ## API endpoints
 
 | Method | Path | What |
 |---|---|---|
 | POST | `/api/farms` | Sign up a farm (consent required). Returns its private token. |
 | GET | `/api/farms/{token}` | Farm profile |
+| PATCH | `/api/farms/{token}` | Correct contact details and location |
+| DELETE | `/api/farms/{token}` | Withdraw consent: delete the farm and all its records |
+| GET | `/api/farms/{token}/export` | Copy of everything stored about the farm |
 | GET | `/api/farms/{token}/today` | Today's advice |
 | POST | `/api/farms/{token}/logs` | "Done": litres or minutes actually applied |
 | POST / GET | `/api/farms/{token}/readings` | Weekly salinity reading / history + warning |
@@ -159,7 +167,7 @@ Do these in order. Each takes about 5 minutes.
 2. render.com: **New → Blueprint**, then pick the repo. Render reads `render.yaml`.
 3. Fill in the env vars:
    - `DATABASE_URL`: the Supabase string from step 1
-   - `ADMIN_PASSWORD`: pick one and share it with the team only
+   - `ADMIN_PASSWORD`: at least 12 characters, or the team page stays off. Share it with the team only
    - `FRONTEND_ORIGINS`: your Vercel URL from step 3 (you can update it after step 3)
 4. When it's live, open `https://<your-api>.onrender.com/api/health`. It should show `{"ok":true}`.
    Note: on the free plan the API sleeps after 15 minutes idle, and the first request then takes about 50 seconds. Open the link yourself a minute before a demo or tester session.
@@ -167,15 +175,39 @@ Do these in order. Each takes about 5 minutes.
 **3. Web app (Vercel)**
 1. vercel.com: **Add New → Project**, then import the repo.
 2. Set **Root Directory** to `frontend`. Vercel detects Vite.
-3. Add the env var `VITE_API_URL` = `https://<your-api>.onrender.com` (no trailing slash).
+3. Add the env vars:
+   - `VITE_API_URL`: `https://<your-api>.onrender.com` (no trailing slash)
+   - `VITE_PRIVACY_CONTACT`: the email address shown on the privacy page
 4. Deploy. Then go back to Render and set `FRONTEND_ORIGINS` to the Vercel URL, e.g. `https://liwa-farm.vercel.app`.
 
 **4. Check**
 - `https://<your-app>.vercel.app/f/demo-liwa` shows the demo farm.
 - Register a test farm, press **Done**, add a salt reading, and look at **Results**.
 - Open `/team`, enter the password and export the CSV.
+- Rate limits count each visitor separately through the `cf-connecting-ip` header. Enter a wrong team password 6 times on Wi-Fi, then check that a phone on mobile data can still sign in.
 
 ## Docs
 
 - [docs/FORMULAS.md](docs/FORMULAS.md): every formula, its source, and every value still marked VERIFY
 - [docs/DECISIONS.md](docs/DECISIONS.md): choices we made where the brief was unclear
+- [docs/PRIVACY.md](docs/PRIVACY.md): personal data, security, and what to do before real farmers use it
+
+## Team
+
+CODEV - Alpha
+
+- Abdul Bari Mohammed Abdul Kaleem (team leader)
+- Umair Raizan
+- Sajid Ali
+- Sadi Alhayek
+- Keval Doshi
+
+## AI tools used
+
+- **Claude Code (Anthropic):** helped write, test and review the code and documentation.
+
+The app itself has no AI. Its water advice comes from the fixed formulas in [docs/FORMULAS.md](docs/FORMULAS.md).
+
+## Licence
+
+© 2026 CODEV - Alpha. All rights reserved.

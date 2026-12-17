@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-CONFIG_VERSION = "2026-12-14.2"
+CONFIG_VERSION = "2026-12-16.1"
 
 
 @dataclass(frozen=True)
@@ -74,6 +74,10 @@ class AdviceConfig:
     # RO recovery: fraction of feed water that comes out as product (0..1).
     # VERIFY: brief states "about 0.65" (30 to 40% rejected as brine).
     ro_recovery: float = 0.65
+
+    # Most hours an RO unit can run in one day. 24 is the physical limit; lower it
+    # if units need rest or cleaning time.
+    ro_max_hours_per_day: float = 24.0
 
     # ---- Step 4: safety rules -------------------------------------------------
     # Fraction of the computed gross need we aim for (unitless). 1.0 = full need.
