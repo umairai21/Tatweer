@@ -110,22 +110,23 @@ def classify_with_gemini(data: bytes, media_type: str) -> RipenessResult:
         r = httpx.post(GEMINI_URL.format(model=model), json=body, timeout=TIMEOUT_S,
                        headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
     except httpx.HTTPError as e:
+        log.error("Gemini API not reachable: %s", type(e).__name__)
         raise RipenessError("connection") from e
-    if r.status_code == 429:
-        raise RipenessError("rate limited")      # free tier: per-minute or per-day quota used up
     if r.status_code != 200:
+        # 429 = free quota used up; 400 = bad key; 404 = unknown model name.
         # The key is in a header, so the logged URL and message don't contain it.
         log.error("Gemini API error %s for model %s: %s", r.status_code, model, r.text[:300])
         raise RipenessError("api error")
     try:
         candidate = r.json()["candidates"][0]
         if candidate.get("finishReason") != "STOP":
+            log.error("Gemini stopped without a result: %s", candidate.get("finishReason"))
             raise RipenessError(f"no result: {candidate.get('finishReason')}")
         text = "".join(p.get("text", "") for p in candidate["content"]["parts"])
         return RipenessResult.model_validate_json(text)
     except (KeyError, IndexError, TypeError, ValueError, ValidationError) as e:
         # No candidates means Google blocked the request (see promptFeedback).
-        log.error("Gemini gave no usable result: %s", type(e).__name__)
+        log.error("Gemini gave no usable result: %s: %s", type(e).__name__, r.text[:300])
         raise RipenessError("bad response") from e
 
 
