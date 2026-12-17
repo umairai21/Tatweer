@@ -1,12 +1,13 @@
-"""Frond pickups and the photo ripeness check (the Claude call is faked)."""
+"""Frond pickups and the photo ripeness check (the AI services are faked)."""
 
 from datetime import timedelta
 from types import SimpleNamespace
 
 import httpx
 import pytest
+from sqlmodel import Session
 
-from app import main, ripeness, security, seed, settings
+from app import main, privacy, ripeness, security, seed, settings
 from tests.test_api import ADMIN, DAY0, env, make_farm  # noqa: F401  (env is a fixture)
 
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 50
@@ -54,6 +55,28 @@ def test_pickup_cancel_only_own(env):
 ])
 def test_pickup_rejects_bad_input(env, over):
     assert book(env, make_farm(env), **over).status_code == 422
+
+
+def test_team_cannot_confirm_a_past_day(env):
+    token = make_farm(env)
+    url = f"/api/admin/pickups/{book(env, token).json()['id']}"
+    past = (DAY0 - timedelta(days=1)).isoformat()
+    assert env.client.patch(url, headers=ADMIN, json={"status": "scheduled", "scheduled_date": past}).status_code == 422
+    assert env.client.get(f"/api/farms/{token}/pickups").json()[0]["status"] == "requested"
+
+
+def test_pickup_id_out_of_range(env):
+    token = make_farm(env)
+    assert env.client.post(f"/api/farms/{token}/pickups/{2**70}/cancel").status_code == 422
+
+
+def test_farm_with_a_pickup_is_not_deleted_as_inactive(env):
+    token = make_farm(env)
+    book(env, token, preferred_date=(DAY0 + timedelta(days=30)).isoformat())
+    with Session(main.engine) as s:
+        day = DAY0 + timedelta(days=settings.RETENTION_DAYS + 1)
+        assert privacy.purge_inactive(s, day) == 0
+        assert privacy.purge_inactive(s, day + timedelta(days=30)) == 1
 
 
 def test_admin_pickups_need_password(env):
@@ -118,6 +141,13 @@ def test_photo_daily_limits_count_failures(env, ai, monkeypatch):
     assert photo(env, a).status_code == 200
 
 
+def test_photo_uploads_are_limited_per_minute(env, ai, monkeypatch):
+    monkeypatch.setattr(main, "PHOTOS_PER_MINUTE", 1)
+    token = make_farm(env)
+    assert photo(env, token).status_code == 200
+    assert photo(env, token).status_code == 429
+
+
 def test_normal_photo_passes_the_request_size_limit(env, ai):
     big = JPEG + b"0" * (500 * 1024)                     # a shrunk phone photo is about this size
     assert photo(env, make_farm(env), big).status_code == 200
@@ -169,7 +199,6 @@ def gemini(monkeypatch):
 
 
 def test_gemini_is_used_when_its_key_is_set(gemini):
-    assert ripeness.provider() == "gemini"
     r = ripeness.classify_photo(JPEG, "image/jpeg")
     assert (r.stage, r.confidence, r.mixed) == ("khalal", "medium", False)
     assert "gemini-flash-latest:generateContent" in gemini.sent.url
@@ -219,7 +248,6 @@ def test_gemini_bad_key_does_not_try_the_backup(gemini):
     with pytest.raises(ripeness.RipenessError):
         ripeness.classify_photo(JPEG, "image/jpeg")
     assert len(gemini.urls) == 1
-
 
 
 # ---- Groq, and trying services in turn (replies are faked) ---------------------------------

@@ -14,6 +14,8 @@ services:
     envVars:
       - key: CLIENT_IP_HEADER    # visitor address set by Render's Cloudflare edge, for rate limits
         value: cf-connecting-ip
+      - key: WEATHER_BACKUP_URL  # same weather service through the web app (frontend/vercel.json)
+        value: https://tatweer-dusky.vercel.app/weather
       - key: PYTHON_VERSION
         value: "3.12.5"
       - key: DATABASE_URL        # Supabase "Session pooler" connection string

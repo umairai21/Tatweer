@@ -28,7 +28,7 @@ Vercel serves the web pages and sees visitors' IP addresses. The API uses IP add
 | Access, portability | **My data → Download my data** (JSON) |
 | Correction | **My data → Save my details** |
 | Collect only what is needed | Phone is optional, location is rounded, no ads, no trackers |
-| Keep only as long as needed | Farms with no log or reading for `RETENTION_DAYS` (365) are deleted when the API starts |
+| Keep only as long as needed | Farms that record nothing (log, reading, pickup or photo check) for `RETENTION_DAYS` (365) are deleted when the API starts |
 | Security | See below |
 
 When the notice or the consent text changes, update `CONSENT_VERSION` in `backend/app/privacy.py`. When a new table holds farm data, add it to `FARM_TABLES` in the same file, so export and deletion include it.

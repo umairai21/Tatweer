@@ -23,7 +23,7 @@ export default function TeamPickups({ pw }: { pw: string }) {
 
 function Row({ p, pw, onChange }: { p: AdminPickup; pw: string; onChange: () => void }) {
   const { t } = useTranslation();
-  const [date, setDate] = useState(p.scheduled_date ?? p.preferred_date);
+  const [date, setDate] = useState([p.scheduled_date ?? p.preferred_date, uaeDate()].sort()[1]); // never a past day
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const open = p.status === "requested" || p.status === "scheduled";
@@ -63,7 +63,7 @@ function Row({ p, pw, onChange }: { p: AdminPickup; pw: string; onChange: () => 
             <MapPin aria-hidden className="h-5 w-5" />
             {t("team.open_map")}
           </a>
-          <input type="date" aria-label={t("pickup.date")} className={inputCls} value={date} min={uaeDate()} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" aria-label={t("pickup.date")} className={inputCls} value={date} min={uaeDate()} max={uaeDate(60)} onChange={(e) => setDate(e.target.value)} />
           <BigButton disabled={busy || !date} onClick={() => update("scheduled")}>{t("team.schedule")}</BigButton>
           <div className="grid grid-cols-2 gap-2">
             <BigButton variant="secondary" disabled={busy} onClick={() => update("collected")}>{t("team.collected")}</BigButton>

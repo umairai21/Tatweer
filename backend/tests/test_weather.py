@@ -40,6 +40,18 @@ def failing_fetch(lat, lon):
     raise w.WeatherError("down")
 
 
+def test_backup_address_is_used_when_the_first_refuses(monkeypatch):
+    monkeypatch.setattr(w.settings, "WEATHER_BACKUP_URL", "https://backup.test/weather")
+    hosts = []
+
+    def handler(request):
+        hosts.append(request.url.host)
+        return httpx.Response(429) if len(hosts) == 1 else httpx.Response(200, json=GOOD_JSON)
+
+    days = w.fetch_daily(23.13, 53.79, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert days and hosts == ["api.open-meteo.com", "backup.test"]
+
+
 # ---- fetch_daily ----------------------------------------------------------------
 
 def test_fetch_parses_days_and_sends_right_params():

@@ -45,10 +45,11 @@ def delete_farm(s: Session, farm: Farm) -> None:
 
 
 def purge_inactive(s: Session, today: date) -> int:
-    """Delete farms with no water log or salt reading for RETENTION_DAYS."""
+    """Delete farms with nothing recorded for RETENTION_DAYS."""
     cutoff = today - timedelta(days=settings.RETENTION_DAYS)
     active = [
-        Farm.id.in_(select(m.farm_id).where(m.date >= cutoff)) for m in (Log, Reading)
+        Farm.id.in_(select(day.class_.farm_id).where(day >= cutoff))
+        for day in (Log.date, Reading.date, RipenessCheck.date, Pickup.preferred_date)
     ]
     old = s.exec(
         select(Farm).where(Farm.start_date < cutoff, Farm.token != DEMO_TOKEN, *(~a for a in active))

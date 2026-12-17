@@ -96,7 +96,7 @@ export function Choice<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`min-h-12 flex-1 rounded-xl border-2 px-3 py-2 text-lg font-semibold ${
+          className={`min-h-12 flex-1 rounded-xl border-2 px-1 py-2 text-lg font-semibold ${
             value === o.value ? "border-green-700 bg-green-700 text-white" : "border-stone-300 bg-white text-stone-800"
           }`}
         >

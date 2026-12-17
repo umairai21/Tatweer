@@ -236,6 +236,7 @@ When you paste values into Render or Vercel, don't press Enter after them. The A
 | Every page in the app says it can't reach the server | `VITE_API_URL` (Vercel) or `FRONTEND_ORIGINS` (Render) doesn't match the real address. Fix it; after changing `VITE_API_URL`, redeploy on Vercel. |
 | Team page is turned off | `ADMIN_PASSWORD` on Render is shorter than 12 characters. |
 | "The photo check did not work" | Render → **Logs**: look for `Gemini API error` or `Groq API error`. 503 = busy, try later or add the other key; 429 = free daily limit used; 400 or 401 = wrong key; 404 = the model was renamed, set `GEMINI_MODEL` or `GROQ_MODEL`. |
+| Today's page says "Weather service is down" | Render → **Logs**: look for `weather service error`. Check that `WEATHER_BACKUP_URL` on Render is your site address plus `/weather`. |
 | Map shows "Access blocked" | Reload the page after the latest deploy. The map must send the site address to OpenStreetMap, which the current code does. |
 
 ## Docs
@@ -248,7 +249,7 @@ When you paste values into Render or Vercel, don't press Enter after them. The A
 
 CODEV - Alpha
 
-- Abdul Bari Mohammed Abdul Kaleem (team leader)
+- Abdul Bari Mohammed (team leader)
 - Umair Raizan
 - Sajid Ali
 - Sadi Alhayek
