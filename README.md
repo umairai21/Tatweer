@@ -258,6 +258,7 @@ When you paste values into Render or Vercel, don't press Enter after them. The A
 
 ## Docs
 
+- [docs/demo.mp4](docs/demo.mp4): demo video, under a minute
 - [docs/pitch-deck.pdf](docs/pitch-deck.pdf): pitch deck, 8 slides
 - [docs/COMPARISON.md](docs/COMPARISON.md): what already exists and how this app differs
 - [docs/FORMULAS.md](docs/FORMULAS.md): every formula, its source, and every value still marked VERIFY
