@@ -282,6 +282,6 @@ In the app, AI is used only for the optional date photo check (Google Gemini, Gr
 
 ## Licence
 
-© 2026 CODEV - Alpha. All rights reserved.
+[MIT](LICENSE), © 2026 CODEV - Alpha.
 
 The fonts, El Messiri and Readex Pro, are under the SIL Open Font License.
